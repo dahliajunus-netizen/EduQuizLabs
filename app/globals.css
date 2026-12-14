@@ -164,6 +164,7 @@
 @keyframes edu-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes edu-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 @keyframes edu-pop { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes edu-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes edu-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 /* Every page fades in a little on navigation (see app/template.tsx). */
@@ -195,6 +196,9 @@
   .edu-stagger > *:nth-child(n+12) { animation-delay: 440ms; }
 
   /* Bars grow from their baseline. */
+  /* SVG line that draws itself (needs pathLength="1"). */
+  .edu-draw { stroke-dasharray: 1; animation: edu-draw 1100ms var(--ease-out) both; }
+  .edu-fade { animation: edu-fade-in 900ms var(--ease-out) backwards; }
   .edu-bar-y { transform-origin: bottom; animation: edu-grow-y 700ms var(--ease-out) both; }
   .edu-bar-x { transform-origin: left; animation: edu-grow-x 700ms var(--ease-out) both; }
 

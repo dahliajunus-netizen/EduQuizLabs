@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   try {
     if (!serverConfigOk()) return NextResponse.json({ error: 'Server configuration is missing.' }, { status: 500 });
     const user = await requireParent(request);
-    if (!user) return NextResponse.json({ error: 'Parent authentication required.' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'This needs a parent account, but this browser is signed in to a different account. Sign out and sign in as the parent (use a private window to stay signed in as the student too).' }, { status: 401 });
     const ids = await linkedStudentIds(user.id);
     const children = await Promise.all(ids.map((id) => childOverview(id)));
     return NextResponse.json({ children }, { headers: { 'Cache-Control': 'no-store' } });
@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   try {
     if (!serverConfigOk()) return NextResponse.json({ error: 'Server configuration is missing.' }, { status: 500 });
     const user = await requireParent(request);
-    if (!user) return NextResponse.json({ error: 'Parent authentication required.' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'This needs a parent account, but this browser is signed in to a different account. Sign out and sign in as the parent (use a private window to stay signed in as the student too).' }, { status: 401 });
 
     // Reuse the password limiter so codes cannot be guessed by brute force.
     let limited = false;
@@ -71,7 +71,7 @@ export async function DELETE(request: NextRequest) {
   try {
     if (!serverConfigOk()) return NextResponse.json({ error: 'Server configuration is missing.' }, { status: 500 });
     const user = await requireParent(request);
-    if (!user) return NextResponse.json({ error: 'Parent authentication required.' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'This needs a parent account, but this browser is signed in to a different account. Sign out and sign in as the parent (use a private window to stay signed in as the student too).' }, { status: 401 });
     const studentId = String(request.nextUrl.searchParams.get('studentId') || '').trim();
     if (!studentId) return NextResponse.json({ error: 'studentId is required.' }, { status: 400 });
     await supabaseDb(`parent_students?parent_id=eq.${encodeURIComponent(user.id)}&student_id=eq.${encodeURIComponent(studentId)}`, { method: 'DELETE' });

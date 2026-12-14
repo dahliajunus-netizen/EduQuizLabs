@@ -83,16 +83,21 @@ export async function childOverview(studentId: string) {
   }
   const assignmentIds = [...latestByAssignment.keys()];
   const assignments = assignmentIds.length
-    ? await supabaseDb(`course_assignments?id=in.(${inList(assignmentIds)})&select=id,name`)
+    ? await supabaseDb(`course_assignments?id=in.(${inList(assignmentIds)})&select=id,name,course_id`)
     : [];
-  const assignmentName = new Map<string, string>((Array.isArray(assignments) ? assignments : []).map((a: any) => [String(a.id), String(a.name || 'Assignment')]));
+  const assignmentList = Array.isArray(assignments) ? assignments : [];
+  const assignmentName = new Map<string, string>(assignmentList.map((a: any) => [String(a.id), String(a.name || 'Assignment')]));
+  const courseIds = [...new Set(assignmentList.map((a: any) => String(a.course_id || '')).filter(Boolean))];
+  const courses = courseIds.length ? await supabaseDb(`class_courses?id=in.(${inList(courseIds)})&select=id,class_code`) : [];
+  const courseClass = new Map<string, string>((Array.isArray(courses) ? courses : []).map((c: any) => [String(c.id), String(c.class_code || '')]));
+  const assignmentClass = new Map<string, string | null>(assignmentList.map((a: any) => [String(a.id), courseClass.get(String(a.course_id)) || null]));
 
   const scores = [
     ...[...latestByTest.values()]
       .filter((s) => s.score !== null && Number.isFinite(Number(s.score)))
       .map((s) => ({
         name: String(testById.get(String(s.test_id))?.title || 'Test'),
-        class_code: testById.get(String(s.test_id))?.class_code || null,
+        classCode: testById.get(String(s.test_id))?.class_code || null,
         score: Number(s.score),
         date: s.submitted_at || null,
         kind: 'test' as const,
@@ -101,7 +106,7 @@ export async function childOverview(studentId: string) {
       .filter((s) => Number.isFinite(Number(s.grade)))
       .map((s) => ({
         name: assignmentName.get(String(s.assignment_id)) || 'Assignment',
-        class_code: null,
+        classCode: assignmentClass.get(String(s.assignment_id)) || null,
         score: Number(s.grade),
         date: s.created_at || null,
         kind: 'assignment' as const,

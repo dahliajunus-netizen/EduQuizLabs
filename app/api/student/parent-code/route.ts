@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   try {
     if (!serverConfigOk()) return NextResponse.json({ error: 'Server configuration is missing.' }, { status: 500 });
     const user = await requireStudent(request);
-    if (!user) return NextResponse.json({ error: 'Student authentication required.' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'Only student accounts have a parent code.' }, { status: 401 });
     const code = await getOrCreateParentCode(user.id);
     const links = await supabaseDb(`parent_students?student_id=eq.${encodeURIComponent(user.id)}&select=parent_id,created_at`);
     const parentIds = (Array.isArray(links) ? links : []).map((l: any) => String(l.parent_id));
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   try {
     if (!serverConfigOk()) return NextResponse.json({ error: 'Server configuration is missing.' }, { status: 500 });
     const user = await requireStudent(request);
-    if (!user) return NextResponse.json({ error: 'Student authentication required.' }, { status: 401 });
+    if (!user) return NextResponse.json({ error: 'Only student accounts have a parent code.' }, { status: 401 });
     const body = await request.json().catch(() => ({}));
     if (body?.action === 'regenerate') {
       const code = await getOrCreateParentCode(user.id, true);

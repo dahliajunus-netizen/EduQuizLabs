@@ -13,7 +13,7 @@ type Child = {
   full_name: string;
   avatar_url?: string | null;
   classes: { code: string; class_name?: string | null; school?: string | null }[];
-  scores: (ScoreItem & { class_code?: string | null })[];
+  scores: ScoreItem[];
 };
 
 export default function ParentDashboardPage() {
@@ -160,7 +160,10 @@ export default function ParentDashboardPage() {
                 </section>
 
                 <ScoreAnalytics
+                  key={child.id}
+                  language={language}
                   items={child.scores}
+                  classes={child.classes.map((c) => ({ code: c.code, name: c.class_name || c.code }))}
                   title={id ? 'Analitik Nilai' : 'Score analytics'}
                   emptyText={id ? 'Belum ada nilai tes atau tugas.' : 'No graded tests or assignments yet.'}
                 />
@@ -172,7 +175,7 @@ export default function ParentDashboardPage() {
                   ) : (
                     <div className="edu-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {child.classes.map((c) => {
-                        const classScores = child.scores.filter((s) => s.class_code === c.code);
+                        const classScores = child.scores.filter((s) => s.classCode === c.code);
                         const avg = classScores.length ? classScores.reduce((sum, s) => sum + s.score, 0) / classScores.length : null;
                         return (
                           <div key={c.code} className="edu-lift rounded-xl border p-4">
