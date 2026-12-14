@@ -46,7 +46,6 @@ export function IntroScreen() {
   return (
     <div
       aria-label="EduQuizLabs introduction"
-      aria-hidden="true"
       className={`fixed inset-0 z-[99999] overflow-hidden bg-black transition-opacity duration-700 motion-reduce:transition-none ${fading ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
     >
       <video
@@ -58,10 +57,17 @@ export function IntroScreen() {
         preload="auto"
         onEnded={dismiss}
         onError={dismiss}
-        className="h-full w-full object-contain sm:object-cover"
+        className="h-full w-full object-contain lg:object-cover"
       >
         <source src={introVideo} type="video/mp4" />
       </video>
+      <button
+        type="button"
+        onClick={dismiss}
+        className="absolute bottom-5 right-5 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white/80 ring-1 ring-white/20 backdrop-blur transition hover:bg-white/20 hover:text-white"
+      >
+        Skip
+      </button>
     </div>
   )
 }

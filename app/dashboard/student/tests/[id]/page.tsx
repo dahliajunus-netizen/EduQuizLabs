@@ -489,8 +489,8 @@ export default function TakeTestPage() {
       <div className="min-h-screen bg-background">
         <Navbar />
         <main className="mx-auto flex min-h-[75vh] max-w-lg items-center px-6 py-12">
-          <Card className="w-full overflow-hidden rounded-3xl shadow-sm">
-            <CardHeader className="border-b bg-gradient-to-br from-primary/[0.08] to-background p-8">
+          <Card className="edu-pop-in w-full overflow-hidden rounded-3xl shadow-sm">
+            <CardHeader className="border-b bg-muted/30 p-8">
               <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
                 <Lock className="size-6" />
               </div>
@@ -555,7 +555,7 @@ export default function TakeTestPage() {
       <div className="min-h-screen bg-background">
         <Navbar />
         <main className="mx-auto max-w-xl px-6 py-12">
-          <Card className="overflow-hidden rounded-3xl shadow-sm">
+          <Card className="edu-pop-in overflow-hidden rounded-3xl shadow-sm">
             <CardContent className="space-y-6 p-10 text-center">
               <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary/10">
                 <CheckCircle2 className="size-9 text-primary" />
@@ -668,7 +668,7 @@ export default function TakeTestPage() {
 
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
           <section className="min-w-0">
-            <Card className="overflow-hidden rounded-3xl border-0 shadow-md ring-1 ring-border/70">
+            <Card key={q.id} className="edu-enter overflow-hidden rounded-3xl border-0 shadow-md ring-1 ring-border/70">
               <CardHeader className="border-b bg-background p-5 sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -710,9 +710,9 @@ export default function TakeTestPage() {
                           type="button"
                           aria-pressed={selectedAnswer}
                           onClick={() => setAnswer(q.id, letter)}
-                          className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${selectedAnswer ? 'border-primary bg-primary/[0.07] shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
+                          className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-[0.99] ${selectedAnswer ? 'border-primary bg-primary/[0.07] shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
                         >
-                          <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl border text-sm font-black ${selectedAnswer ? 'border-primary bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
+                          <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl border text-sm font-black transition-colors ${selectedAnswer ? 'edu-pop border-primary bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
                             {letter}
                           </span>
                           <span className="flex-1 text-[15px] font-medium leading-6 sm:text-base">{value}</span>
@@ -741,9 +741,9 @@ export default function TakeTestPage() {
                           role="checkbox"
                           aria-checked={active}
                           onClick={toggle}
-                          className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${active ? 'border-primary bg-primary/[0.07] shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
+                          className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-[0.99] ${active ? 'border-primary bg-primary/[0.07] shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
                         >
-                          <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl border text-sm font-black ${active ? 'border-primary bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
+                          <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl border text-sm font-black transition-colors ${active ? 'edu-pop border-primary bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
                             {letter}
                           </span>
                           <span className="flex-1 text-[15px] font-medium leading-6 sm:text-base">{value}</span>
@@ -769,7 +769,7 @@ export default function TakeTestPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setAnswer(q.id, letter)}
-                          className={`flex min-h-20 items-center justify-center gap-3 rounded-2xl border-2 px-5 text-lg font-bold transition-all hover:-translate-y-0.5 hover:shadow-sm ${active ? 'border-primary bg-primary/[0.07] text-primary shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
+                          className={`flex min-h-20 items-center justify-center gap-3 rounded-2xl border-2 px-5 text-lg font-bold transition-all hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 active:scale-[0.99] ${active ? 'border-primary bg-primary/[0.07] text-primary shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
                         >
                           <span className="flex size-9 items-center justify-center rounded-xl bg-muted/50 text-sm">{letter}</span>
                           {label}

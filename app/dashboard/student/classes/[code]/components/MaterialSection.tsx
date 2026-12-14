@@ -32,7 +32,7 @@ export default function MaterialSection({ materials, teacher, onDelete }: Props)
         {materials.length > 0 && <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold text-muted-foreground">{materials.length}</span>}
       </div>
       {materials.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="edu-stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {materials.map(material => {
             const embed = embedFor(material.link);
             const body = (
@@ -64,7 +64,7 @@ export default function MaterialSection({ materials, teacher, onDelete }: Props)
       )}
 
       {viewing && (
-        <div className="fixed inset-0 z-[70] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label={viewing.material.name}>
+        <div className="edu-pop-in fixed inset-0 z-[70] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label={viewing.material.name}>
           <div className="flex items-center justify-between gap-3 border-b px-3 py-2 sm:px-5">
             <div className="min-w-0">
               <p className="truncate font-bold">{viewing.material.name}</p>

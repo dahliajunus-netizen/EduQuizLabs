@@ -98,7 +98,7 @@ export default function ParentDashboardPage() {
     <div className="min-h-screen bg-background">
       <Navbar />
       <main className="edu-page space-y-6">
-        <section className="rounded-[2rem] border bg-card p-6 shadow-sm sm:p-9">
+        <section className="edu-enter rounded-3xl border bg-card p-6 shadow-sm sm:p-9">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">{id ? 'Dasbor Orang Tua' : 'Parent dashboard'}</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight">{name ? `${id ? 'Halo' : 'Hi'}, ${name}` : id ? 'Halo' : 'Welcome'}</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
@@ -125,7 +125,7 @@ export default function ParentDashboardPage() {
         </section>
 
         {loading ? (
-          <div className="flex justify-center py-10"><Loader2 className="size-7 animate-spin text-primary" /></div>
+          <div className="space-y-4"><div className="edu-skeleton h-20 rounded-2xl" /><div className="edu-skeleton h-64 rounded-2xl" /></div>
         ) : children.length === 0 ? (
           <div className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             <Users className="mx-auto mb-3 size-8" />
@@ -143,7 +143,7 @@ export default function ParentDashboardPage() {
               </div>
             )}
             {child && (
-              <div className="space-y-5">
+              <div key={child.id} className="edu-stagger space-y-5">
                 <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5 shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="size-12 overflow-hidden rounded-full bg-primary/10 text-primary">
@@ -170,12 +170,12 @@ export default function ParentDashboardPage() {
                   {child.classes.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{id ? 'Belum bergabung ke kelas.' : 'Not in any class yet.'}</p>
                   ) : (
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="edu-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {child.classes.map((c) => {
                         const classScores = child.scores.filter((s) => s.class_code === c.code);
                         const avg = classScores.length ? classScores.reduce((sum, s) => sum + s.score, 0) / classScores.length : null;
                         return (
-                          <div key={c.code} className="rounded-xl border p-4">
+                          <div key={c.code} className="edu-lift rounded-xl border p-4">
                             <p className="font-semibold">{c.class_name || c.code}</p>
                             <p className="text-xs text-muted-foreground">{c.school || ''} · {c.code}</p>
                             <p className="mt-2 text-sm">{id ? 'Rata-rata tes' : 'Test average'}: <span className="font-bold tabular-nums">{avg === null ? '—' : avg.toFixed(1)}</span></p>

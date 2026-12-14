@@ -131,7 +131,7 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { min-height: 100%; scroll-behavior: smooth; }
+  html { min-height: 100%; scroll-behavior: smooth; scrollbar-gutter: stable; }
   body {
     @apply bg-background text-foreground antialiased;
     min-height: 100vh;
@@ -139,6 +139,79 @@
   }
   ::selection { background: color-mix(in oklch, var(--primary) 22%, transparent); color: var(--foreground); }
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  /* Inputs and selects ease their border/ring instead of snapping. */
+  input, select, textarea {
+    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  }
+  a, button { transition-timing-function: var(--ease-out); }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion system. One set of curves and durations for the whole app.
+   --------------------------------------------------------------------------- */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur-base: 260ms;
+  --dur-slow: 480ms;
+}
+
+@keyframes edu-fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes edu-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes edu-scale-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes edu-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes edu-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes edu-shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes edu-pop { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@keyframes edu-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+/* Every page fades in a little on navigation (see app/template.tsx). */
+/* Opacity only: a transform here would break position:fixed children (chat, modals). */
+.edu-page-enter { animation: edu-fade-in var(--dur-slow) var(--ease-out) backwards; }
+
+/* Modals: any full-screen dimmed overlay fades in and its panel rises in. */
+.fixed.inset-0[class*='bg-black/'] { animation: edu-fade-in var(--dur-base) var(--ease-out) backwards; }
+.fixed.inset-0[class*='bg-black/'] > * { animation: edu-scale-in var(--dur-base) var(--ease-spring) backwards; }
+
+@layer utilities {
+  .edu-enter { animation: edu-fade-up var(--dur-slow) var(--ease-out) backwards; }
+  .edu-pop-in { animation: edu-scale-in var(--dur-base) var(--ease-spring) backwards; }
+  .edu-pop { animation: edu-pop 320ms var(--ease-spring); }
+  .edu-shake { animation: edu-shake 360ms var(--ease-out); }
+
+  /* Children appear one after another. Works for up to 12 items, then together. */
+  .edu-stagger > * { animation: edu-fade-up var(--dur-slow) var(--ease-out) backwards; }
+  .edu-stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .edu-stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .edu-stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .edu-stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .edu-stagger > *:nth-child(6) { animation-delay: 200ms; }
+  .edu-stagger > *:nth-child(7) { animation-delay: 240ms; }
+  .edu-stagger > *:nth-child(8) { animation-delay: 280ms; }
+  .edu-stagger > *:nth-child(9) { animation-delay: 320ms; }
+  .edu-stagger > *:nth-child(10) { animation-delay: 360ms; }
+  .edu-stagger > *:nth-child(11) { animation-delay: 400ms; }
+  .edu-stagger > *:nth-child(n+12) { animation-delay: 440ms; }
+
+  /* Bars grow from their baseline. */
+  .edu-bar-y { transform-origin: bottom; animation: edu-grow-y 700ms var(--ease-out) both; }
+  .edu-bar-x { transform-origin: left; animation: edu-grow-x 700ms var(--ease-out) both; }
+
+  /* Hover lift for clickable cards, with a press-down. */
+  .edu-lift {
+    transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+  }
+  .edu-lift:hover { transform: translateY(-3px); box-shadow: 0 12px 28px -12px color-mix(in oklch, var(--foreground) 22%, transparent); }
+  .edu-lift:active { transform: translateY(-1px) scale(0.995); }
+
+  /* Loading placeholder with a moving sheen. */
+  .edu-skeleton {
+    border-radius: var(--radius-lg);
+    background: linear-gradient(90deg, var(--muted) 25%, color-mix(in oklch, var(--muted) 55%, var(--card)) 50%, var(--muted) 75%);
+    background-size: 200% 100%;
+    animation: edu-shimmer 1.4s linear infinite;
+  }
 }
 
 .goog-te-banner-frame.skiptranslate,
@@ -168,7 +241,7 @@ body {
   .edu-page { @apply mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8; }
   .edu-section-title { @apply text-2xl font-bold tracking-tight sm:text-3xl; }
   .edu-section-subtitle { @apply mt-1 text-sm leading-6 text-muted-foreground sm:text-base; }
-  .edu-card { @apply rounded-2xl border border-border/80 bg-card shadow-sm transition-shadow duration-200 hover:shadow-md; }
+  .edu-card { @apply rounded-2xl border border-border/80 bg-card shadow-sm transition-shadow duration-300 hover:shadow-md; }
   .edu-glass { @apply border border-white/20 bg-background/75 shadow-lg backdrop-blur-xl; }
   .edu-interactive { @apply transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0; }
 }

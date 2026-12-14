@@ -120,7 +120,7 @@ export default function FeedbackPage() {
         {notice && <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">{notice}</div>}
 
         {tab === 'send' ? (
-          <form onSubmit={send} className="space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+          <form onSubmit={send} className="edu-enter space-y-5 rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
             <fieldset>
               <legend className="mb-2 text-sm font-medium">{id ? 'Kirim ke' : 'Send to'}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
@@ -158,7 +158,7 @@ export default function FeedbackPage() {
                 <div className="flex gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} type="button" onClick={() => setRating(rating === n ? 0 : n)} aria-label={`${n} star${n === 1 ? '' : 's'}`} className="rounded p-1 hover:bg-muted">
-                      <Star className={`size-6 ${n <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />
+                      <Star className={`size-6 transition-[color,fill,transform] duration-200 ${n <= rating ? 'edu-pop fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />
                     </button>
                   ))}
                 </div>
@@ -176,11 +176,11 @@ export default function FeedbackPage() {
             </Button>
           </form>
         ) : loading ? (
-          <div className="flex justify-center py-10"><Loader2 className="size-6 animate-spin text-primary" /></div>
+          <div className="space-y-3"><div className="edu-skeleton h-24 rounded-2xl" /><div className="edu-skeleton h-24 rounded-2xl" /></div>
         ) : items.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">{id ? 'Belum ada masukan.' : 'No feedback yet.'}</p>
         ) : (
-          <div className="space-y-3">
+          <div className="edu-stagger space-y-3">
             {items.map((item) => (
               <article key={item.id} className={`rounded-2xl border bg-card p-4 shadow-sm ${tab === 'inbox' && item.status === 'new' ? 'border-primary/40' : ''}`} onMouseEnter={() => tab === 'inbox' && void markRead(item)}>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

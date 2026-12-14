@@ -58,7 +58,7 @@ export default function TestAnalytics({
         <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">No submissions yet. Analytics appear after the first student submits.</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+          <div className="edu-stagger grid grid-cols-2 gap-3 md:grid-cols-6">
             <StatTile label="Submitted" value={`${scores.length}/${Math.max(enrolled, scores.length)}`} />
             <StatTile label="Average" value={fmt(stats.average)} />
             <StatTile label="Median" value={fmt(stats.median)} />
@@ -80,7 +80,7 @@ export default function TestAnalytics({
                   >
                     {b.count > 0 && <span className="mb-1 text-xs font-semibold tabular-nums">{b.count}</span>}
                     <span
-                      className={`block w-3/4 rounded-t-[4px] ${hover === `bin:${b.label}` ? 'bg-primary' : 'bg-primary/70'}`}
+                      className={`edu-bar-y block w-3/4 rounded-t-[4px] transition-colors ${hover === `bin:${b.label}` ? 'bg-primary' : 'bg-primary/70'}`}
                       style={{ height: `${(b.count / maxBin) * 85}%`, minHeight: b.count ? 4 : 0 }}
                       title={`${b.label}: ${b.count} student${b.count === 1 ? '' : 's'}`}
                     />
@@ -106,7 +106,7 @@ export default function TestAnalytics({
                     <div key={q.label} className="grid grid-cols-[2.5rem_1fr_5.5rem] items-center gap-2 text-xs" title={q.question}>
                       <span className="font-semibold">{q.label}</span>
                       <span className="h-2.5 overflow-hidden rounded-full bg-muted">
-                        <span className="block h-full rounded-full bg-primary/80" style={{ width: `${pct}%` }} />
+                        <span className="edu-bar-x block h-full rounded-full bg-primary/80" style={{ width: `${pct}%` }} />
                       </span>
                       <span className="text-right tabular-nums text-muted-foreground">{pct}% · {q.correct}/{q.total}</span>
                     </div>

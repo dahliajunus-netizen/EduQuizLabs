@@ -85,7 +85,7 @@ export function ScoreAnalytics({
   }, [ordered]);
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+    <section className="edu-enter rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <BarChart3 className="size-5 text-primary" />
@@ -107,7 +107,7 @@ export function ScoreAnalytics({
         <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{emptyText}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="edu-stagger grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile label="Average" value={fmt(stats.average)} hint={`${stats.count} graded`} />
             <StatTile label="Best" value={fmt(stats.best)} />
             <StatTile label="Lowest" value={fmt(stats.lowest)} />
@@ -160,7 +160,7 @@ export function ScoreAnalytics({
                       aria-label={`${item.name}: ${item.score.toFixed(1)}`}
                     >
                       <span
-                        className={`block w-full max-w-10 rounded-t-[4px] mx-auto transition-colors ${hover === i ? 'bg-primary' : 'bg-primary/70'}`}
+                        className={`edu-bar-y block w-full max-w-10 rounded-t-[4px] mx-auto transition-colors ${hover === i ? 'bg-primary' : 'bg-primary/70'}`}
                         style={{ height: `${Math.max(1.5, Math.min(100, item.score))}%` }}
                       />
                     </button>

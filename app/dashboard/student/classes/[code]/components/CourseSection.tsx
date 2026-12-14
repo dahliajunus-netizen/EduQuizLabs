@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { BookOpen, ChevronDown, ChevronUp, PlusCircle, Trash2, LogOut, Loader2, Sparkles } from 'lucide-react';
+import { BookOpen, ChevronDown, PlusCircle, Trash2, LogOut, Loader2 } from 'lucide-react';
 
 export type CourseItem = { id?: string; course_name: string; class_code: string };
 
@@ -44,7 +44,7 @@ export default function CourseSection({ course, isOpen, teacher, onToggle, onAdd
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
           <button type="button" className="group/header flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-1 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-primary" onClick={onToggle} aria-expanded={isOpen}>
             <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl transition-all ${isOpen?'bg-primary text-primary-foreground shadow-sm':'bg-primary/10 text-primary group-hover/header:bg-primary group-hover/header:text-primary-foreground'}`}>
-              {isOpen?<ChevronUp className="size-5"/>:<ChevronDown className="size-5"/>}
+              <ChevronDown className={`size-5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${isOpen?"rotate-180":""}`}/>
             </span>
             <span className="flex min-w-0 items-center gap-3">
               <span className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground sm:flex">
@@ -79,12 +79,7 @@ export default function CourseSection({ course, isOpen, teacher, onToggle, onAdd
       </CardHeader>
 
       {isOpen && (
-        <CardContent className="space-y-7 border-t bg-muted/[0.12] p-4 pt-5 sm:p-6 sm:pt-6">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">
-            <Sparkles className="size-3.5 text-primary"/>
-            <span>Course workspace</span>
-            <span className="font-normal tracking-normal text-muted-foreground/70">· Materials · Assignments · Tests</span>
-          </div>
+        <CardContent className="edu-enter space-y-7 border-t bg-muted/[0.12] p-4 pt-5 sm:p-6 sm:pt-6">
           {children}
         </CardContent>
       )}

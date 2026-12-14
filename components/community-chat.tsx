@@ -199,7 +199,7 @@ export function CommunityChat() {
       {open && (
         <div className="fixed inset-0 z-[70] bg-black/20" onClick={() => setOpen(false)}>
           <section
-            className="absolute bottom-4 right-4 flex h-[min(680px,calc(100vh-2rem))] w-[min(430px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border bg-card shadow-2xl"
+            className="absolute bottom-4 right-4 flex origin-bottom-right h-[min(680px,calc(100vh-2rem))] w-[min(430px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border bg-card shadow-2xl"
             onClick={(event) => event.stopPropagation()}
             aria-label="Global community chat"
           >
@@ -234,7 +234,7 @@ export function CommunityChat() {
                 </div>
               ) : (
                 messages.map((message) => (
-                  <div key={message.id} className="rounded-2xl border bg-card p-3 shadow-sm">
+                  <div key={message.id} className="edu-enter rounded-2xl border bg-card p-3 shadow-sm">
                     <div className="flex items-center gap-2">
                       <span className="min-w-0 truncate text-sm font-black">{message.full_name}</span>
                       <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-primary">
@@ -281,7 +281,7 @@ export function CommunityChat() {
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-[60] size-12 rounded-full p-0 shadow-lg sm:bottom-5 sm:right-5 sm:w-auto sm:px-5"
+        className="fixed bottom-4 right-4 z-[60] size-12 rounded-full p-0 shadow-lg hover:-translate-y-0.5 hover:shadow-xl sm:bottom-5 sm:right-5 sm:w-auto sm:px-5"
         aria-label="Open global community chat"
         title="Community chat"
       >
