@@ -6,6 +6,9 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const supabaseAdminKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
+/** Date of the Privacy Policy version a new user agrees to. Update with app/privacy/page.tsx. */
+const PRIVACY_POLICY_VERSION = '2026-12-14';
+
 async function createSession(email: string, password: string) {
   const response = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
     method: 'POST',
@@ -78,18 +81,21 @@ export async function POST(request: NextRequest) {
     if (role === 'teacher' && age < 21) return NextResponse.json({ error: 'Teachers must be at least 21 years old.' }, { status: 400 });
     if (role === 'parent' && age < 18) return NextResponse.json({ error: 'Parents must be at least 18 years old.' }, { status: 400 });
     if (age < 6) return NextResponse.json({ error: 'You must be at least 6 years old to use EduQuizLabs.' }, { status: 400 });
-    // Children's data: under-13 students need a parent or guardian's agreement (UU PDP / COPPA).
+    // Explicit, recorded consent from everyone (UU PDP Pasal 20-22).
+    if (body?.privacy_consent !== true) return NextResponse.json({ error: 'You must agree to the Terms and Privacy Policy to create an account.' }, { status: 400 });
+    // Children's data: every student under 18 needs a parent or guardian's agreement (UU PDP Pasal 25).
     const guardianEmail = String(body?.guardian_email ?? '').trim().toLowerCase().slice(0, 254);
-    const needsGuardian = role === 'student' && age < 13;
-    if (needsGuardian && (body?.guardian_consent !== true || !/^[^s@]+@[^s@]+.[^s@]+$/.test(guardianEmail))) {
-      return NextResponse.json({ error: 'A parent or guardian must agree, with their email, before a student under 13 can sign up.' }, { status: 400 });
+    const needsGuardian = role === 'student' && age < 18;
+    if (needsGuardian && (body?.guardian_consent !== true || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail))) {
+      return NextResponse.json({ error: 'A parent or guardian must agree, with their email, before a student under 18 can sign up.' }, { status: 400 });
     }
+    const consentAt = new Date().toISOString();
     if (needsGuardian && guardianEmail === email) return NextResponse.json({ error: "The guardian's email must be different from the student's email." }, { status: 400 });
 
     const createResponse = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
       method: 'POST',
       headers: { apikey: supabaseAdminKey, Authorization: `Bearer ${supabaseAdminKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, age, birthday, country, role, ...(needsGuardian ? { guardian_email: guardianEmail, guardian_consent_at: new Date().toISOString() } : {}) } }),
+      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, age, birthday, country, role, privacy_consent_at: consentAt, privacy_policy_version: PRIVACY_POLICY_VERSION, ...(needsGuardian ? { guardian_email: guardianEmail, guardian_consent_at: consentAt } : {}) } }),
       cache: 'no-store',
     });
     const createData = await createResponse.json().catch(() => ({}));

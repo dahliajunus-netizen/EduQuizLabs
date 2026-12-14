@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input';
 
 type CommunityMessage = {
   id: string;
-  user_id: string;
   full_name: string;
   role: string;
   country: string;

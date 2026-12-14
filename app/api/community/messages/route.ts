@@ -8,6 +8,18 @@ const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_MESSAGES = 5;
 const DUPLICATE_WINDOW_MS = 5 * 60_000;
 
+/** Chat messages are deleted after this many days (stated in the Privacy Policy). */
+const RETENTION_DAYS = 90;
+
+// Data minimization: other users only see a first name, never an ID or email.
+function firstName(fullName: unknown) {
+  return String(fullName || '').trim().split(/s+/)[0]?.slice(0, 40) || 'User';
+}
+
+function publicMessage(row: any) {
+  return { id: row.id, full_name: firstName(row.full_name), role: row.role, country: row.country, message: row.message, created_at: row.created_at };
+}
+
 async function rateLimitReason(userId: string, message: string): Promise<string | null> {
   const since = new Date(Date.now() - DUPLICATE_WINDOW_MS).toISOString();
   const rows = await supabaseDb(
@@ -38,9 +50,9 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(Math.max(Number(url.searchParams.get('limit') || 100), 1), 100);
     const sinceFilter = since ? '&created_at=gte.' + encodeURIComponent(since) : '';
     const rows = await supabaseDb(
-      'community_messages?select=id,user_id,full_name,role,country,message,created_at&order=created_at.desc&limit=' + limit + sinceFilter,
+      'community_messages?select=id,full_name,role,country,message,created_at&order=created_at.desc&limit=' + limit + sinceFilter,
     );
-    return NextResponse.json(Array.isArray(rows) ? rows.reverse() : [], {
+    return NextResponse.json(Array.isArray(rows) ? rows.reverse().map(publicMessage) : [], {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
@@ -89,7 +101,7 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify({
         user_id: String(profile.id),
-        full_name: String(profile.full_name || user.email || 'EduQuizLabs User').slice(0, 120),
+        full_name: firstName(profile.full_name),
         role,
         country: country.slice(0, 80),
         message,
@@ -97,7 +109,12 @@ export async function POST(request: NextRequest) {
     });
 
     const created = Array.isArray(rows) ? rows[0] : null;
-    return NextResponse.json(created || { message }, { status: 201 });
+
+    // Retention: remove messages older than RETENTION_DAYS. Best effort; never blocks sending.
+    const cutoff = new Date(Date.now() - RETENTION_DAYS * 86_400_000).toISOString();
+    await supabaseDb('community_messages?created_at=lt.' + encodeURIComponent(cutoff), { method: 'DELETE' }).catch(() => {});
+
+    return NextResponse.json(created ? publicMessage(created) : { message }, { status: 201 });
   } catch (error) {
     console.error('[Community Chat] POST failed:', error);
     return NextResponse.json({ error: 'Failed to send message.' }, { status: 500 });
