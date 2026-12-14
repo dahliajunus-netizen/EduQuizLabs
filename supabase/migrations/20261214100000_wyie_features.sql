@@ -37,46 +37,8 @@ alter table public.users
   add constraint users_role_check
   check (role is null or role in ('student', 'teacher', 'parent', 'admin')) not valid;
 
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  insert into public.users (
-    id,
-    full_name,
-    email,
-    age,
-    birthday,
-    country,
-    role
-  )
-  values (
-    new.id,
-    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
-    new.email,
-    nullif(new.raw_user_meta_data ->> 'age', '')::smallint,
-    nullif(new.raw_user_meta_data ->> 'birthday', '')::date,
-    coalesce(new.raw_user_meta_data ->> 'country', ''),
-    case lower(coalesce(new.raw_user_meta_data ->> 'role', 'student'))
-      when 'teacher' then 'teacher'
-      when 'parent' then 'parent'
-      else 'student'
-    end
-  )
-  on conflict (id) do update set
-    full_name = excluded.full_name,
-    email = excluded.email,
-    age = excluded.age,
-    birthday = excluded.birthday,
-    country = excluded.country,
-    role = excluded.role;
-
-  return new;
-end;
-$$;
+-- public.handle_new_user() already copies role from the signup metadata, and the
+-- signup API only sends student, teacher or parent, so the trigger is unchanged.
 
 -- One shareable code per student. A parent enters it to link accounts.
 create table if not exists public.parent_link_codes (
