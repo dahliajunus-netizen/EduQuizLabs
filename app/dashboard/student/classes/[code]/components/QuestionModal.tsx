@@ -7,8 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Loader2, Plus, Trash2, X, Image as ImageIcon, Upload, FileImage } from 'lucide-react';
 
-export type QuestionType = 'multiple-choice' | 'true-false' | 'fill-blank' | 'matching';
-type CorrectAnswer = 'A' | 'B' | 'C' | 'D';
+export type QuestionType = 'multiple-choice' | 'multiple-select' | 'true-false' | 'fill-blank' | 'matching';
+/** One letter, or sorted letters such as 'A,C' for multiple-select. */
+type CorrectAnswer = string;
+const LETTERS = ['A', 'B', 'C', 'D'] as const;
+const letterSet = (value: string) => Array.from(new Set(String(value || '').toUpperCase().match(/[A-D]/g) || [])).sort();
 type MatchPair = { left: string; right: string };
 
 type Props = {
@@ -35,6 +38,7 @@ export type QuestionFormState = {
 
 const toDatabaseQuestionType: Record<QuestionType, string> = {
   'multiple-choice': 'multiple_choice',
+  'multiple-select': 'multiple_select',
   'true-false': 'true_false',
   'fill-blank': 'fill_blank',
   matching: 'matching',
@@ -42,6 +46,7 @@ const toDatabaseQuestionType: Record<QuestionType, string> = {
 
 const fromDatabaseQuestionType = (value: string): QuestionType => ({
   'multiple-choice': 'multiple-choice', multiple_choice: 'multiple-choice',
+  'multiple-select': 'multiple-select', multiple_select: 'multiple-select',
   'true-false': 'true-false', true_false: 'true-false',
   'fill-blank': 'fill-blank', fill_blank: 'fill-blank', fill_in_blank: 'fill-blank',
   matching: 'matching',
@@ -137,6 +142,7 @@ export default function QuestionModal({ open, editing, form, setForm, onSubmit, 
   const setType = (type: QuestionType) => {
     setForm(prev => {
       if (type === 'true-false') return { ...prev, questionType: type, optionA: 'True', optionB: 'False', optionC: '', optionD: '', correctAnswer: 'A' };
+      if (type === 'multiple-select') return { ...prev, questionType: type, optionA: prev.optionA === 'True' || prev.optionA.startsWith('[') ? '' : prev.optionA, optionB: prev.optionB === 'False' || prev.optionB.startsWith('[') ? '' : prev.optionB, correctAnswer: '' };
       if (type === 'fill-blank') return { ...prev, questionType: type, optionA: '', optionB: '', optionC: '', optionD: '', correctAnswer: 'A' };
       if (type === 'matching') {
         const nextPairs = [{ left: '', right: '' }];
@@ -157,6 +163,7 @@ export default function QuestionModal({ open, editing, form, setForm, onSubmit, 
   const addPair = () => setPairs(prev => { const next = [...prev, { left: '', right: '' }]; setForm(current => ({ ...current, optionA: JSON.stringify(next), optionB: JSON.stringify(next.map(p => p.right.trim()).filter(Boolean)) })); return next; });
   const removePair = (index: number) => setPairs(prev => { const next = prev.filter((_, i) => i !== index); const safe = next.length ? next : [{ left: '', right: '' }]; setForm(current => ({ ...current, optionA: JSON.stringify(safe), optionB: JSON.stringify(safe.map(p => p.right.trim()).filter(Boolean)) })); return safe; });
   const setCorrect = (answer: CorrectAnswer) => setForm(prev => ({ ...prev, correctAnswer: answer }));
+  const toggleCorrect = (letter: string) => setForm(prev => { const current = letterSet(prev.correctAnswer); const next = current.includes(letter) ? current.filter(l => l !== letter) : [...current, letter]; return { ...prev, correctAnswer: next.sort().join(',') }; });
 
   const handleImageUrlChange = (value: string) => {
     setImageUrl(value); setImageDataUrl(''); setImageError(false); setImageMessage('');
@@ -194,7 +201,7 @@ export default function QuestionModal({ open, editing, form, setForm, onSubmit, 
   const setOptionValue = (letter: 'A' | 'B' | 'C' | 'D', value: string) => setForm(prev => ({ ...prev, [`option${letter}`]: value }));
 
   return <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-4"><div className="mx-auto my-6 w-full max-w-3xl"><Card><CardHeader className="flex flex-row items-center justify-between"><CardTitle>{editing ? 'Edit Question' : 'Add Question'}</CardTitle><Button type="button" variant="ghost" size="icon" onClick={close}><X className="size-4"/></Button></CardHeader><CardContent><form onSubmit={handleSubmit} className="space-y-5">
-    <div><label className="mb-2 block text-sm font-medium">Question type</label><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{(['multiple-choice','true-false','fill-blank','matching'] as QuestionType[]).map(type=><Button key={type} type="button" variant={form.questionType===type?'default':'outline'} onClick={()=>setType(type)}>{type==='multiple-choice'?'Multiple Choice':type==='true-false'?'True / False':type==='fill-blank'?'Fill in the Blank':'Matching'}</Button>)}</div></div>
+    <div><label className="mb-2 block text-sm font-medium">Question type</label><div className="grid grid-cols-2 gap-2 md:grid-cols-3">{(['multiple-choice','multiple-select','true-false','fill-blank','matching'] as QuestionType[]).map(type=><Button key={type} type="button" variant={form.questionType===type?'default':'outline'} onClick={()=>setType(type)}>{type==='multiple-choice'?'Multiple Choice':type==='multiple-select'?'Complex Multiple Choice':type==='true-false'?'True / False':type==='fill-blank'?'Fill in the Blank':'Matching'}</Button>)}</div></div>
     <div><label className="mb-2 block text-sm font-medium">Question</label><textarea className="min-h-28 w-full rounded border bg-background p-3" value={form.questionText} onChange={e=>setForm(prev=>({...prev,questionText:e.target.value}))} placeholder="Write the question..." required/></div>
     <div className="rounded-lg border p-4"><div className="mb-3 flex items-center gap-2"><ImageIcon className="size-4"/><span className="font-medium">Question image</span></div><Input value={imageUrl} onChange={e=>handleImageUrlChange(e.target.value)} placeholder="Paste image URL (optional)"/><div className="mt-2 flex items-center gap-2"><label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"><Upload className="size-4"/>Upload image<input type="file" accept="image/*" className="hidden" onChange={e=>void handleImageFile(e.target.files?.[0])}/></label>{imageBusy&&<Loader2 className="size-4 animate-spin"/>}{imageDataUrl&&<FileImage className="size-4 text-green-600"/>}</div>{imageMessage&&<p className="mt-2 text-sm text-destructive">{imageMessage}</p>}{(imageDataUrl||imageUrl)&&<img src={imageDataUrl||imageUrl} alt="Question preview" className="mt-3 max-h-64 max-w-full rounded border object-contain" onError={()=>setImageError(true)}/>} {imageError&&<p className="mt-2 text-sm text-destructive">Image could not be loaded.</p>}</div>
     {form.questionType==='multiple-choice'&&<>
@@ -205,6 +212,14 @@ export default function QuestionModal({ open, editing, form, setForm, onSubmit, 
           <option value="A">A — Option A</option><option value="B">B — Option B</option><option value="C">C — Option C</option><option value="D">D — Option D</option>
         </select>
         <p className="mt-2 text-xs text-muted-foreground">Choose which of the four options is the correct answer.</p>
+      </div>
+    </>}
+    {form.questionType==='multiple-select'&&<>
+      <div className="grid gap-3 md:grid-cols-2">{LETTERS.map(letter=><div key={letter}><label className="mb-1 block text-sm font-medium">Option {letter}</label><Input value={optionValue(letter)} onChange={e=>setOptionValue(letter,e.target.value)} required placeholder={`Option ${letter}`}/></div>)}</div>
+      <div className="rounded-lg border bg-muted/20 p-4">
+        <p className="mb-2 text-sm font-medium">Correct answers <span className="font-normal text-muted-foreground">(choose two or more)</span></p>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">{LETTERS.map(letter=>{const active=letterSet(form.correctAnswer).includes(letter);return <label key={letter} className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${active?'border-primary bg-primary/10 font-semibold':''}`}><input type="checkbox" className="size-4" checked={active} onChange={()=>toggleCorrect(letter)}/>Option {letter}</label>;})}</div>
+        <p className="mt-2 text-xs text-muted-foreground">Students must tick every correct option and no wrong option to earn the points.</p>
       </div>
     </>}
     {form.questionType==='true-false'&&<div><p className="mb-2 text-sm font-medium">Correct answer</p><div className="flex gap-2"><Button type="button" variant={form.correctAnswer==='A'?'default':'outline'} onClick={()=>setCorrect('A')}>True</Button><Button type="button" variant={form.correctAnswer==='B'?'default':'outline'} onClick={()=>setCorrect('B')}>False</Button></div></div>}

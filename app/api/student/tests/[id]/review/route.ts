@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStudent } from '@/lib/server/auth';
 import { serverConfigOk, supabaseDb } from '@/lib/server/supabase';
+import { isMultipleSelect, normalizeLetterSet } from '@/lib/quiz/scoring';
 
 function typeOf(value: unknown) {
   return String(value || 'multiple_choice').toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_');
@@ -14,6 +15,11 @@ function isCorrect(q: any, answer: unknown) {
   const type = typeOf(q.question_type);
   const submitted = normalize(answer);
   if (!submitted) return false;
+
+  if (isMultipleSelect(type)) {
+    const correct = normalizeLetterSet(q.correct_answer);
+    return Boolean(correct) && normalizeLetterSet(answer) === correct;
+  }
 
   if (type === 'matching' || type === 'match') {
     let pairs: any[] = [];

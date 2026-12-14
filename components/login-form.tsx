@@ -34,7 +34,7 @@ export function LoginForm() {
       localStorage.removeItem('supabase_refresh_token');
       localStorage.removeItem('eduquizlabs_remembered_session');
       const role=String(data.user.role||'student').trim().toLowerCase();
-      router.replace(`/dashboard/${role==='teacher'?'teacher':'student'}`);
+      router.replace(`/dashboard/${role==='teacher'?'teacher':role==='parent'?'parent':'student'}`);
     }catch(err){console.error('[Login] Login error:',err);setError(err instanceof Error?err.message:'Could not connect to the authentication service.');}finally{setSubmitting(false);}
   }
   return <div className="relative">

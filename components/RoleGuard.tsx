@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 
-export type AppRole = 'teacher' | 'student';
+export type AppRole = 'teacher' | 'student' | 'parent';
 
 type CurrentUser = {
   role?: string | null;
@@ -50,7 +50,7 @@ export function RoleGuard({
           pathname?.startsWith('/dashboard/student/classes/');
 
         if (actualRole !== role && !isTeacherClassPage) {
-          router.replace(`/dashboard/${actualRole === 'teacher' ? 'teacher' : 'student'}`);
+          router.replace(`/dashboard/${actualRole === 'teacher' ? 'teacher' : actualRole === 'parent' ? 'parent' : 'student'}`);
           return;
         }
 

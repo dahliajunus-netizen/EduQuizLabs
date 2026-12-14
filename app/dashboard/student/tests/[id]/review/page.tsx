@@ -27,6 +27,11 @@ function displayAnswer(q: Question, value: string) {
     const map: Record<string, string | null | undefined> = { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d };
     return map[value] ? `${value}: ${map[value]}` : value;
   }
+  if (type === 'multiple_select') {
+    const map: Record<string, string | null | undefined> = { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d };
+    const letters = value.toUpperCase().match(/[A-D]/g) || [];
+    return letters.map(letter => map[letter] ? `${letter}: ${map[letter]}` : letter).join(' · ') || 'No answer';
+  }
   return value;
 }
 

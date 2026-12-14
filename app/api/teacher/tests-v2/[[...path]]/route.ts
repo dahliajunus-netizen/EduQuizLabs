@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireTeacher } from '@/lib/server/auth';
 import { csrfResponse } from '@/lib/server/csrf';
 import { serverConfigOk, supabaseDb } from '@/lib/server/supabase';
+import { hashAssessmentPassword } from '@/lib/server/password';
+
+function timeLimitValue(value: unknown) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 1440 ? n : null;
+}
 
 async function dbQuery(path: string, init: RequestInit = {}) {
   return supabaseDb(path, init);
@@ -102,7 +109,7 @@ export async function POST(request: NextRequest) {
       }
       const courseId = await courseForClass(auth.user!.id, classCode, typeof body?.course_id === 'string' ? body.course_id.trim() : '');
       if (!courseId) return NextResponse.json({ error: 'This class has no course yet. Create a course for the class before creating a test.' }, { status: 400 });
-      const data = await dbQuery(`tests`, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ course_id: courseId, class_code: classCode, title: String(body?.title || '').trim(), description: body?.description ?? null, due_date: body?.due_date ?? null, time_limit_minutes: body?.time_limit_minutes ?? null, published: body?.published === true }) });
+      const data = await dbQuery(`tests`, { method: 'POST', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ course_id: courseId, class_code: classCode, title: String(body?.title || '').trim(), description: body?.description ?? null, due_date: body?.due_date ?? null, time_limit_minutes: timeLimitValue(body?.time_limit_minutes), published: body?.published === true, cbt_enabled: body?.cbt_enabled === true, max_attempts: Math.min(100, Math.max(1, Math.trunc(Number(body?.max_attempts) || 1))), allow_review: body?.allow_review !== false, test_password: String(body?.test_password ?? '').trim() ? await hashAssessmentPassword(String(body.test_password).trim()) : null }) });
       return NextResponse.json(data);
     }
 
@@ -140,7 +147,8 @@ export async function PATCH(request: NextRequest) {
       if (typeof body?.title === 'string') patch.title = body.title.trim();
       if (Object.prototype.hasOwnProperty.call(body || {}, 'description')) patch.description = body.description ?? null;
       if (Object.prototype.hasOwnProperty.call(body || {}, 'due_date')) patch.due_date = body.due_date ?? null;
-      if (Object.prototype.hasOwnProperty.call(body || {}, 'time_limit_minutes')) patch.time_limit_minutes = body.time_limit_minutes ?? null;
+      if (Object.prototype.hasOwnProperty.call(body || {}, 'time_limit_minutes')) patch.time_limit_minutes = timeLimitValue(body.time_limit_minutes);
+      if (typeof body?.cbt_enabled === 'boolean') patch.cbt_enabled = body.cbt_enabled;
       if (typeof body?.published === 'boolean') patch.published = body.published;
       if (!Object.keys(patch).length) return NextResponse.json({ error: 'No test fields to update.' }, { status: 400 });
       const data = await dbQuery(`tests?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(patch) });

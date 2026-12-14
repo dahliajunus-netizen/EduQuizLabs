@@ -12,6 +12,7 @@ import {
   Lock,
   Menu,
   Save,
+  ShieldAlert,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -29,6 +30,8 @@ type Test = {
   max_attempts?: number | null;
   allow_review?: boolean | null;
   requires_password?: boolean;
+  cbt_enabled?: boolean;
+  cbt_max_warnings?: number;
 };
 type Question = {
   id: string;
@@ -44,7 +47,7 @@ type Question = {
   image_url?: string | null;
 };
 type Submission = { id: string; score: number; answers?: Record<string, string> | null };
-type Attempt = { id: string; answers?: Record<string, string> | null; started_at?: string | null };
+type Attempt = { id: string; answers?: Record<string, string> | null; started_at?: string | null; cbt_violations?: number | null };
 type Pair = { left: string; right: string };
 
 const endpoint = (id: string) => `/api/student/tests/${encodeURIComponent(id)}`;
@@ -83,10 +86,15 @@ function typeOf(q: Question) {
 function typeLabel(q: Question) {
   const type = typeOf(q);
   if (type === 'multiple_choice') return 'Multiple choice';
+  if (type === 'multiple_select') return 'Complex multiple choice';
   if (type === 'true_false' || type === 'truefalse' || type === 'boolean') return 'True or false';
   if (type === 'fill_blank' || type === 'fill_in_blank') return 'Fill in the blank';
   if (type === 'matching' || type === 'match') return 'Matching';
   return 'Question';
+}
+
+function letterSet(value: string) {
+  return Array.from(new Set(String(value || '').toUpperCase().match(/[A-D]/g) || [])).sort();
 }
 
 function parseJson<T>(value: unknown, fallback: T): T {
@@ -150,6 +158,9 @@ export default function TakeTestPage() {
   const [complete, setComplete] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [saved, setSaved] = useState(true);
+  const [violations, setViolations] = useState(0);
+  const [cbtWarning, setCbtWarning] = useState<string | null>(null);
+  const lastViolationRef = useRef(0);
   const answersRef = useRef<Record<string, string>>({});
   const savingRef = useRef(false);
   const pendingSaveRef = useRef<Record<string, string> | null>(null);
@@ -170,6 +181,7 @@ export default function TakeTestPage() {
       setQuestions(data.questions || []);
       setSubmissions(data.submissions || []);
       setAttempt(data.attempt || null);
+      setViolations(Math.max(0, Number(data.attempt?.cbt_violations) || 0));
       const restored = data.attempt?.answers || {};
       setAnswers(restored);
       answersRef.current = restored;
@@ -279,6 +291,73 @@ export default function TakeTestPage() {
     return () => window.clearInterval(timer);
   }, [attempt?.started_at, test?.time_limit_minutes, complete]);
 
+  // Time is up: save right away. The server sees the expired attempt and submits it.
+  useEffect(() => {
+    if (remaining === 0 && attempt?.id && !complete) void save(answersRef.current);
+  }, [remaining, attempt?.id, complete, save]);
+
+  const cbtActive = Boolean(test?.cbt_enabled && unlocked && attempt?.id && !complete);
+  const maxWarnings = Math.max(1, Number(test?.cbt_max_warnings) || 2);
+
+  const finishLocally = useCallback((submission: Submission | null) => {
+    setSubmissions((s) => (submission ? [submission, ...s] : s));
+    setComplete(true);
+    setAttempt(null);
+    setRemaining(null);
+    setConfirm(false);
+    setSaved(true);
+  }, []);
+
+  const reportViolation = useCallback(async () => {
+    if (!attempt?.id || complete || submittingRef.current) return;
+    const now = Date.now();
+    if (now - lastViolationRef.current < 1500) return;
+    lastViolationRef.current = now;
+    try {
+      const r = await fetch(endpoint(id), {
+        method: 'POST',
+        headers: requestHeaders(true),
+        body: JSON.stringify({ action: 'violation', answers: answersRef.current }),
+        keepalive: true,
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.error || 'Could not record the CBT warning.');
+      if (data?.ignored) return;
+      const count = Math.max(0, Number(data?.violations) || 0);
+      setViolations(count);
+      if (data?.cbt_auto_submitted || data?.auto_submitted) {
+        finishLocally(data?.submission || null);
+        setCbtWarning(`You left the test window more than ${maxWarnings} times, so your test was submitted automatically.`);
+        return;
+      }
+      setCbtWarning(`Warning ${count} of ${maxWarnings}: do not leave the test window. If you leave again after ${maxWarnings} warnings, your test will be submitted automatically.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not record the CBT warning.');
+    }
+  }, [attempt?.id, complete, id, maxWarnings, finishLocally]);
+
+  // CBT mode: leaving the tab or window counts as a violation.
+  useEffect(() => {
+    if (!cbtActive) return;
+    const onVisibility = () => { if (document.visibilityState === 'hidden') void reportViolation(); };
+    const onBlur = () => void reportViolation();
+    const block = (e: Event) => e.preventDefault();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('blur', onBlur);
+    document.addEventListener('copy', block);
+    document.addEventListener('cut', block);
+    document.addEventListener('paste', block);
+    document.addEventListener('contextmenu', block);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('blur', onBlur);
+      document.removeEventListener('copy', block);
+      document.removeEventListener('cut', block);
+      document.removeEventListener('paste', block);
+      document.removeEventListener('contextmenu', block);
+    };
+  }, [cbtActive, reportViolation]);
+
   const access = async () => {
     setBusy(true);
     setError('');
@@ -294,6 +373,7 @@ export default function TakeTestPage() {
       setQuestions(data.questions || []);
       setSubmissions(data.submissions || []);
       setAttempt(data.attempt || null);
+      setViolations(Math.max(0, Number(data.attempt?.cbt_violations) || 0));
       const restored = data.attempt?.answers || {};
       setAnswers(restored);
       answersRef.current = restored;
@@ -434,6 +514,12 @@ export default function TakeTestPage() {
                   <span>Once started, you have <strong>{test.time_limit_minutes} minutes</strong> to finish.</span>
                 </div>
               ) : null}
+              {test.cbt_enabled ? (
+                <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
+                  <ShieldAlert className="mt-0.5 size-5 shrink-0" />
+                  <span><strong>CBT mode is on.</strong> Stay on this tab until you submit. Leaving the tab or window gives a warning. After {Math.max(1, Number(test.cbt_max_warnings) || 2)} warnings, leaving again submits your test automatically. Copy, paste and right-click are turned off.</span>
+                </div>
+              ) : null}
               {error && (
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>
               )}
@@ -474,6 +560,9 @@ export default function TakeTestPage() {
               <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-primary/10">
                 <CheckCircle2 className="size-9 text-primary" />
               </div>
+              {cbtWarning && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">{cbtWarning}</div>
+              )}
               <div>
                 <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Assessment complete</p>
                 <h1 className="mt-2 text-3xl font-black tracking-tight">Test submitted</h1>
@@ -536,6 +625,12 @@ export default function TakeTestPage() {
               <Clock3 className="size-4" />
               <span className="font-mono font-bold tabular-nums">{time || 'No limit'}</span>
             </div>
+            {test.cbt_enabled && (
+              <div className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-semibold shadow-sm ${violations > 0 ? 'border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200' : 'bg-background text-muted-foreground'}`} title="CBT warnings used">
+                <ShieldAlert className="size-3.5" />
+                CBT {Math.min(violations, maxWarnings)}/{maxWarnings}
+              </div>
+            )}
             <div className="hidden items-center gap-2 rounded-full border bg-background px-3 py-2 text-xs text-muted-foreground shadow-sm sm:flex">
               {saved ? <Save className="size-3.5" /> : <Loader2 className="size-3.5 animate-spin" />}
               {saved ? 'Saved' : 'Saving…'}
@@ -623,6 +718,37 @@ export default function TakeTestPage() {
                           <span className="flex-1 text-[15px] font-medium leading-6 sm:text-base">{value}</span>
                           <span className={`flex size-6 shrink-0 items-center justify-center rounded-full border ${selectedAnswer ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/30'}`}>
                             {selectedAnswer && <Check className="size-4" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {qType === 'multiple_select' && (
+                  <div className="grid gap-3">
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground"><CircleHelp className="size-4" />Choose every correct answer. There is more than one.</p>
+                    {(['A', 'B', 'C', 'D'] as const).map((letter) => {
+                      const value = q[`option_${letter.toLowerCase()}` as 'option_a' | 'option_b' | 'option_c' | 'option_d'] || '';
+                      if (!value) return null;
+                      const chosen = letterSet(answer);
+                      const active = chosen.includes(letter);
+                      const toggle = () => setAnswer(q.id, (active ? chosen.filter((l) => l !== letter) : [...chosen, letter]).sort().join(','));
+                      return (
+                        <button
+                          key={letter}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={active}
+                          onClick={toggle}
+                          className={`group flex min-h-16 w-full items-center gap-4 rounded-2xl border-2 p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${active ? 'border-primary bg-primary/[0.07] shadow-sm' : 'border-border bg-background hover:border-primary/40 hover:bg-muted/30'}`}
+                        >
+                          <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl border text-sm font-black ${active ? 'border-primary bg-primary text-primary-foreground' : 'bg-muted/40 text-muted-foreground'}`}>
+                            {letter}
+                          </span>
+                          <span className="flex-1 text-[15px] font-medium leading-6 sm:text-base">{value}</span>
+                          <span className={`flex size-6 shrink-0 items-center justify-center rounded-md border ${active ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/30'}`}>
+                            {active && <Check className="size-4" />}
                           </span>
                         </button>
                       );
@@ -766,6 +892,21 @@ export default function TakeTestPage() {
           </aside>
         </div>
       </main>
+
+      {cbtWarning && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" role="alertdialog" aria-modal="true" aria-labelledby="cbt-warning-title">
+          <Card className="w-full max-w-md rounded-3xl border-amber-300 shadow-xl">
+            <CardContent className="space-y-4 p-6 text-center">
+              <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                <ShieldAlert className="size-7" />
+              </div>
+              <h2 id="cbt-warning-title" className="text-xl font-black">CBT warning</h2>
+              <p className="text-sm leading-6 text-muted-foreground">{cbtWarning}</p>
+              <Button className="w-full rounded-xl" onClick={() => setCbtWarning(null)}>Back to the test</Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-2">

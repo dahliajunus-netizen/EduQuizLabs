@@ -38,10 +38,13 @@ export type Test = {
   published: boolean;
   max_attempts?: number | null;
   allow_review?: boolean | null;
+  time_limit_minutes?: number | null;
+  cbt_enabled?: boolean | null;
 };
 
 export type QuestionType =
   | 'multiple-choice'
+  | 'multiple-select'
   | 'true-false'
   | 'fill-blank'
   | 'matching';
@@ -56,7 +59,8 @@ export type Question = {
   option_b: string;
   option_c: string;
   option_d: string;
-  correct_answer: 'A' | 'B' | 'C' | 'D';
+  /** A single letter, or sorted letters such as 'A,C' for multiple-select. */
+  correct_answer: string;
   points: number;
   answer_data?: {
     image_url?: string | null;

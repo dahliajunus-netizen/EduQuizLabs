@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedUser, serverConfigOk, supabaseDb, supabaseRpc } from '@/lib/server/supabase';
 import { hashAssessmentPassword, verifyAssessmentPassword } from '@/lib/server/password';
+import { isMultipleSelect, normalizeLetterSet } from '@/lib/quiz/scoring';
+
+/** CBT: this many warnings are shown; the next violation submits the attempt. */
+const CBT_MAX_WARNINGS = 2;
+/** Leaving a tab fires both blur and visibilitychange; count them once. */
+const CBT_DEBOUNCE_MS = 2000;
 
 const safeTest = (test: any) => ({
   id: test.id, class_code: test.class_code, course_id: test.course_id, title: test.title,
   description: test.description, published: test.published, due_date: test.due_date,
   time_limit_minutes: test.time_limit_minutes, max_attempts: test.max_attempts,
   allow_review: test.allow_review, requires_password: Boolean(String(test.test_password || '').trim()),
+  cbt_enabled: test.cbt_enabled === true, cbt_max_warnings: CBT_MAX_WARNINGS,
 });
 
 function safeImageUrl(value: unknown): string | null {
@@ -56,7 +63,7 @@ async function authorizeStudent(userId: string, test: any) {
   return Array.isArray(rows) && rows.length > 0;
 }
 async function getTest(id: string) {
-  const rows = await supabaseDb(`tests?id=eq.${encodeURIComponent(id)}&select=id,class_code,course_id,title,description,published,due_date,time_limit_minutes,max_attempts,allow_review,test_password&limit=1`);
+  const rows = await supabaseDb(`tests?id=eq.${encodeURIComponent(id)}&select=id,class_code,course_id,title,description,published,due_date,time_limit_minutes,max_attempts,allow_review,test_password,cbt_enabled&limit=1`);
   return Array.isArray(rows) ? rows[0] : null;
 }
 async function getQuestions(id: string) {
@@ -66,7 +73,7 @@ async function getSubmissions(id: string, userId: string) {
   return supabaseDb(`test_submissions?test_id=eq.${encodeURIComponent(id)}&student_id=eq.${encodeURIComponent(userId)}&select=id,test_id,student_id,answers,score&order=id.desc`);
 }
 async function getAttempt(id: string, userId: string) {
-  const rows = await supabaseDb(`test_attempts?test_id=eq.${encodeURIComponent(id)}&student_id=eq.${encodeURIComponent(userId)}&status=eq.in_progress&select=id,test_id,student_id,status,answers,started_at,updated_at&order=started_at.desc&limit=1`);
+  const rows = await supabaseDb(`test_attempts?test_id=eq.${encodeURIComponent(id)}&student_id=eq.${encodeURIComponent(userId)}&status=eq.in_progress&select=id,test_id,student_id,status,answers,started_at,updated_at,cbt_violations,cbt_last_violation_at&order=started_at.desc&limit=1`);
   return Array.isArray(rows) ? rows[0] || null : null;
 }
 function expired(attempt:any,test:any) {
@@ -77,6 +84,7 @@ async function createAttempt(id:string,userId:string) { return supabaseRpc('star
 function normalized(value:unknown) { return String(value ?? '').trim().replace(/\s+/g,' ').toLowerCase(); }
 function isCorrect(q:any,value:unknown) {
   const type=String(q.question_type||'multiple_choice').toLowerCase().replace(/-/g,'_').replace(/\s+/g,'_');
+  if(isMultipleSelect(type)) { const correct=normalizeLetterSet(q.correct_answer); return Boolean(correct)&&normalizeLetterSet(value)===correct; }
   if(type==='fill_blank'||type==='fill_in_blank') {
     const accepted=String(q.option_a||q.correct_answer||'').split(/\s*(?:\|\||;|,)\s*/).map(normalized).filter(Boolean);
     return accepted.includes(normalized(value));
@@ -184,6 +192,23 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
       const now=new Date().toISOString();
       await supabaseDb(`test_attempts?id=eq.${encodeURIComponent(attempt.id)}&student_id=eq.${encodeURIComponent(user.id)}&status=eq.in_progress`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({answers,updated_at:now})});
       return NextResponse.json({ok:true,saved_at:now});
+    }
+    if(action==='violation') {
+      if(test.cbt_enabled!==true)return NextResponse.json({ok:true,violations:0,ignored:true});
+      const last=attempt.cbt_last_violation_at?new Date(attempt.cbt_last_violation_at).getTime():0;
+      const current=Math.max(0,Number(attempt.cbt_violations)||0);
+      if(last&&Date.now()-last<CBT_DEBOUNCE_MS)return NextResponse.json({ok:true,violations:current,max_warnings:CBT_MAX_WARNINGS,ignored:true});
+      const violations=current+1;
+      const now=new Date().toISOString();
+      // Only the request that moves the counter from 'current' wins, so parallel
+      // violation reports cannot skip a warning or double-submit.
+      const updated=await supabaseDb(`test_attempts?id=eq.${encodeURIComponent(attempt.id)}&student_id=eq.${encodeURIComponent(user.id)}&status=eq.in_progress&cbt_violations=eq.${current}`,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({cbt_violations:violations,cbt_last_violation_at:now,answers,updated_at:now})});
+      if(!Array.isArray(updated)||!updated.length)return NextResponse.json({ok:true,violations:current,max_warnings:CBT_MAX_WARNINGS,ignored:true});
+      if(violations>CBT_MAX_WARNINGS) {
+        try {const result=await completeAttempt({...attempt,cbt_violations:violations},answers,true);return NextResponse.json({ok:true,violations,max_warnings:CBT_MAX_WARNINGS,cbt_auto_submitted:true,...result});}
+        catch(error){const response=rpcErrorResponse(error);if(response)return response;throw error;}
+      }
+      return NextResponse.json({ok:true,violations,max_warnings:CBT_MAX_WARNINGS});
     }
     if(action==='submit') {
       try {const result=await completeAttempt(attempt,answers,false);return NextResponse.json(result);}

@@ -13,7 +13,7 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Teacher authentication required.' }, { status: 401 });
 
     const body = await request.json().catch(() => ({}));
-    const { testId, title, description, dueDate, testPassword, maxAttempts, allowReview } = body || {};
+    const { testId, title, description, dueDate, testPassword, maxAttempts, allowReview, timeLimitMinutes, cbtEnabled } = body || {};
     if (!testId) return NextResponse.json({ error: 'Test ID is required.' }, { status: 400 });
 
     const tests = await supabaseDb(`tests?id=eq.${encodeURIComponent(String(testId))}&select=id,class_code&limit=1`);
@@ -31,6 +31,10 @@ export async function PATCH(request: NextRequest) {
     const attempts = Number(maxAttempts);
     if (!Number.isInteger(attempts) || attempts < 1 || attempts > 100) return NextResponse.json({ error: 'Maximum attempts must be a whole number from 1 to 100.' }, { status: 400 });
 
+    const hasTimeLimit = timeLimitMinutes !== null && timeLimitMinutes !== undefined && timeLimitMinutes !== '';
+    const limit = hasTimeLimit ? Number(timeLimitMinutes) : null;
+    if (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 1440)) return NextResponse.json({ error: 'Time limit must be a whole number of minutes from 1 to 1440, or empty for no limit.' }, { status: 400 });
+
     const cleanPassword = String(testPassword ?? '').trim();
     const update = {
       title: cleanTitle,
@@ -39,6 +43,8 @@ export async function PATCH(request: NextRequest) {
       test_password: cleanPassword ? await hashAssessmentPassword(cleanPassword) : null,
       max_attempts: attempts,
       allow_review: allowReview !== false,
+      time_limit_minutes: limit,
+      cbt_enabled: cbtEnabled === true,
     };
     await supabaseDb(`tests?id=eq.${encodeURIComponent(String(testId))}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(update),

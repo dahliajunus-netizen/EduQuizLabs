@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
     }
 
     const role = String(profile.role || 'student').trim().toLowerCase();
-    const validRole = role === 'teacher' || role === 'student' ? role : 'student';
+    const validRole = role === 'teacher' || role === 'student' || role === 'parent' ? role : 'student';
 
     const response = NextResponse.json({
       user: {

@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     const fullName = String(body?.full_name ?? '').trim();
     const birthday = String(body?.birthday ?? '').trim();
     const country = String(body?.country ?? '').trim();
-    const role = body?.role === 'teacher' ? 'teacher' : 'student';
+    const role = body?.role === 'teacher' ? 'teacher' : body?.role === 'parent' ? 'parent' : 'student';
 
     if (!email || !password || !fullName || !birthday || !country) return NextResponse.json({ error: 'Missing required signup information.' }, { status: 400 });
     if (email.length > 254 || fullName.length > 120 || country.length > 100) return NextResponse.json({ error: 'One or more signup fields are too long.' }, { status: 400 });
@@ -76,6 +76,7 @@ export async function POST(request: NextRequest) {
     const age = calculateExactAge(birthday);
     if (age === null) return NextResponse.json({ error: 'Please enter a valid birthday.' }, { status: 400 });
     if (role === 'teacher' && age < 21) return NextResponse.json({ error: 'Teachers must be at least 21 years old.' }, { status: 400 });
+    if (role === 'parent' && age < 18) return NextResponse.json({ error: 'Parents must be at least 18 years old.' }, { status: 400 });
 
     const createResponse = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
       method: 'POST',

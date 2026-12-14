@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { createHash } from 'crypto';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -9,17 +10,34 @@ export function serverConfigOk() {
   return Boolean(supabaseUrl && publishableKey && serviceKey);
 }
 
+// Every API call used to ask Supabase Auth who the user is. Pages fire several
+// calls at once, so remember a verified token briefly (per server instance).
+// Logout clears the cookie, so a cached entry is never used after sign-out.
+const USER_CACHE_MS = 30_000;
+const USER_CACHE_MAX = 1000;
+const userCache = new Map<string, { user: any; expires: number }>();
+
 export async function authenticatedUser(request: NextRequest) {
   if (!supabaseUrl || !publishableKey) return null;
 
   const accessToken = request.cookies.get('eduquiz_access_token')?.value || '';
   if (!accessToken) return null;
 
+  const cacheKey = createHash('sha256').update(accessToken).digest('hex');
+  const cached = userCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cached.user;
+  if (cached) userCache.delete(cacheKey);
+
   const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
     headers: { apikey: publishableKey, Authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
   });
-  if (response.ok) return response.json();
+  if (response.ok) {
+    const user = await response.json();
+    if (userCache.size >= USER_CACHE_MAX) userCache.delete(userCache.keys().next().value as string);
+    if (user?.id) userCache.set(cacheKey, { user, expires: Date.now() + USER_CACHE_MS });
+    return user;
+  }
 
   // Expired access tokens are refreshed once per request in middleware.ts, which
   // also stores the rotated tokens. Refreshing here as well would use up the

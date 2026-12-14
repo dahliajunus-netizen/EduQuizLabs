@@ -101,6 +101,7 @@ export default function SignUpPage() {
     const age = calculateExactAge(d, m, y);
     if (age === null) setAgeError('Please enter a valid birthday date.');
     else if (currentRole === 'teacher' && age < 21) setAgeError('Teachers must be at least 21 years old.');
+    else if (currentRole === 'parent' && age < 18) setAgeError('Parents must be at least 18 years old.');
     else setAgeError(null);
   }
 
@@ -153,6 +154,7 @@ export default function SignUpPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) { setEmailError('Please enter a valid email'); setLoading(false); return; }
     if (age === null) { setAgeError('Please enter a valid birthday.'); setLoading(false); return; }
     if (role === 'teacher' && age < 21) { setAgeError('Teachers must be at least 21 years old.'); setLoading(false); return; }
+    if (role === 'parent' && age < 18) { setAgeError('Parents must be at least 18 years old.'); setLoading(false); return; }
     if (password.length < 8) { setPasswordError('Password must be at least 8 characters long.'); setLoading(false); return; }
     if (password !== confirmPassword) { setError('Passwords do not match.'); setLoading(false); return; }
     try {
@@ -268,6 +270,7 @@ export default function SignUpPage() {
               <select id="role" name="role" value={role} onChange={handleRoleChange} className="h-11 w-full appearance-none rounded-md border border-input bg-card px-3 pr-9 text-sm text-foreground shadow-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&>option]:bg-card">
                 <option value="student">Student</option>
                 <option value="teacher">Teacher</option>
+                <option value="parent">Parent</option>
               </select>
               <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             </div>

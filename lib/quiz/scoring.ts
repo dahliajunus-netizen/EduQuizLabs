@@ -25,8 +25,26 @@ function parseAcceptedAnswers(q: QuizQuestion) {
   return raw.split(/\s*\|\|\s*|\s*;\s*/).map(normalize).filter(Boolean);
 }
 
+/** Turns 'c, a' / ['C','A'] / 'CA' into the canonical sorted form 'A,C'. */
+export function normalizeLetterSet(value: unknown) {
+  const raw = Array.isArray(value) ? value.join(',') : String(value ?? '');
+  const letters = raw.toUpperCase().match(/[A-D]/g) || [];
+  return Array.from(new Set(letters)).sort().join(',');
+}
+
+export function isMultipleSelect(type: unknown) {
+  const t = String(type || '').toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_');
+  return t === 'multiple_select' || t === 'multi_select' || t === 'complex_multiple_choice';
+}
+
 export function isCorrect(q: QuizQuestion, value: unknown) {
   const type = questionType(q);
+
+  // Complex multiple choice: every correct option and no wrong option.
+  if (isMultipleSelect(type)) {
+    const correct = normalizeLetterSet(q.correct_answer);
+    return Boolean(correct) && normalizeLetterSet(value) === correct;
+  }
 
   if (type === 'fill_blank' || type === 'fill_in_blank') {
     return parseAcceptedAnswers(q).includes(normalize(value));
