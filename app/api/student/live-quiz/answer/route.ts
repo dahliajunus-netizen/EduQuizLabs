@@ -3,6 +3,7 @@ import { authenticatedUser } from '@/lib/server/supabase';
 import { supabaseDb } from '@/lib/server/supabase';
 import { playerIdFromCookie } from '@/lib/server/live-quiz-player';
 import { answersOpenAt } from '@/lib/quiz/live-timing';
+import { clampScore, cleanWager, isGameMode, scoreAnswer } from '@/lib/quiz/live-modes';
 
 const q = (value:string) => encodeURIComponent(value);
 const ANSWER_GRACE_MS = 1500;
@@ -31,10 +32,10 @@ export async function POST(request:NextRequest){
     // Independent reads go out together; one after another they made answering feel slow.
     const [student,players,quizzes,questions,existing]=await Promise.all([
       authenticatedUser(request),
-      supabaseDb(`live_quiz_players?id=eq.${q(playerId)}&quiz_id=eq.${q(quizId)}&select=id,student_id,nickname,score,correct_answers,total_response_time_ms&limit=1`),
-      supabaseDb(`live_quizzes?id=eq.${q(quizId)}&select=id,status,current_question,question_started_at&limit=1`),
+      supabaseDb(`live_quiz_players?id=eq.${q(playerId)}&quiz_id=eq.${q(quizId)}&select=id,student_id,nickname,score,correct_answers,total_response_time_ms,team,streak&limit=1`),
+      supabaseDb(`live_quizzes?id=eq.${q(quizId)}&select=id,status,current_question,question_started_at,game_mode&limit=1`),
       supabaseDb(`live_quiz_questions?id=eq.${q(questionId)}&quiz_id=eq.${q(quizId)}&select=id,question_order,correct_answer,time_limit_seconds&limit=1`),
-      supabaseDb(`live_quiz_answers?quiz_id=eq.${q(quizId)}&question_id=eq.${q(questionId)}&player_id=eq.${q(playerId)}&select=answer,correct,response_time_ms,points_earned&limit=1`),
+      supabaseDb(`live_quiz_answers?quiz_id=eq.${q(quizId)}&question_id=eq.${q(questionId)}&player_id=eq.${q(playerId)}&select=answer,correct,response_time_ms,points_earned,wager&limit=1`),
     ]);
     const player=Array.isArray(players)?players[0]:null;
     if(!player) return NextResponse.json({error:'Player session not found.'},{status:404});
@@ -66,22 +67,26 @@ export async function POST(request:NextRequest){
       return NextResponse.json({error:'Time is up for this question.'},{status:409});
     const elapsed=Math.min(limit,Math.max(0,tappedAt-started));
     const correct=answer===String(question.correct_answer||'').trim().toUpperCase();
-    const points=correct?1:0;
+    // Points depend on the game mode (see lib/quiz/live-modes.ts).
+    const mode=isGameMode(quiz.game_mode)?quiz.game_mode:'classic';
+    const wager=mode==='confidence'?cleanWager(body?.wager):null;
+    const scored=scoreAnswer(mode,{correct,elapsedMs:elapsed,limitMs:limit,wager,streak:Number(player.streak||0)});
+    const nextScore=clampScore(Number(player.score||0),scored.points);
+    const points=nextScore-Number(player.score||0);
 
     const inserted=await supabaseDb('live_quiz_answers',{
       method:'POST',
       headers:{'Content-Type':'application/json',Prefer:'return=representation'},
-      body:JSON.stringify({quiz_id:quizId,question_id:questionId,player_id:playerId,answer,correct,response_time_ms:elapsed,points_earned:points}),
+      body:JSON.stringify({quiz_id:quizId,question_id:questionId,player_id:playerId,answer,correct,response_time_ms:elapsed,points_earned:points,wager}),
     });
-    const nextCorrect=Number(player.correct_answers||0)+points;
+    const nextCorrect=Number(player.correct_answers||0)+(correct?1:0);
     const nextTime=Number(player.total_response_time_ms||0)+elapsed;
-    const nextScore=Number(player.score||0)+points;
     const updated=await supabaseDb(`live_quiz_players?id=eq.${q(playerId)}&quiz_id=eq.${q(quizId)}`,{
       method:'PATCH',
       headers:{'Content-Type':'application/json',Prefer:'return=representation'},
-      body:JSON.stringify({correct_answers:nextCorrect,total_response_time_ms:nextTime,score:nextScore}),
+      body:JSON.stringify({correct_answers:nextCorrect,total_response_time_ms:nextTime,score:nextScore,streak:scored.streak}),
     });
-    return NextResponse.json({answer:inserted?.[0]||inserted,player:updated?.[0]||{...player,correct_answers:nextCorrect,total_response_time_ms:nextTime,score:nextScore}});
+    return NextResponse.json({answer:inserted?.[0]||inserted,player:updated?.[0]||{...player,correct_answers:nextCorrect,total_response_time_ms:nextTime,score:nextScore,streak:scored.streak}});
   }catch(error){
     console.error('[Student Live Quiz Answer API] POST failed:',error);
     return NextResponse.json({error:error instanceof Error?error.message:'Unable to submit answer.'},{status:500});

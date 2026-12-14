@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireTeacher, requireTeacherClassOwnership } from '@/lib/server/auth';
 import { supabaseDb } from '@/lib/server/supabase';
 import { answersOpenAt } from '@/lib/quiz/live-timing';
+import { clampScore, scoreAnswer } from '@/lib/quiz/live-modes';
 
 const q = (value: string) => encodeURIComponent(value);
 
@@ -11,6 +12,24 @@ const transitions: Record<string, { status: string; allowed: string[] }> = {
   live_quiz_begin_intermission: { status: 'intermission', allowed: ['results'] },
   live_quiz_finish_quiz: { status: 'finished', allowed: ['lobby', 'results', 'intermission', 'answering', 'question_reveal'] },
 };
+
+async function penalizeMissedClimb(quizId: string, questionIndex: number) {
+  const questions = await supabaseDb(`live_quiz_questions?quiz_id=eq.${q(quizId)}&question_order=eq.${questionIndex}&select=id&limit=1`);
+  const questionId = Array.isArray(questions) ? questions[0]?.id : null;
+  if (!questionId) return;
+  const [players, answers] = await Promise.all([
+    supabaseDb(`live_quiz_players?quiz_id=eq.${q(quizId)}&select=id,score,streak`),
+    supabaseDb(`live_quiz_answers?quiz_id=eq.${q(quizId)}&question_id=eq.${q(String(questionId))}&select=player_id`),
+  ]);
+  const answered = new Set((Array.isArray(answers) ? answers : []).map((a: any) => String(a.player_id)));
+  const missed = (Array.isArray(players) ? players : []).filter((p: any) => !answered.has(String(p.id)));
+  const penalty = scoreAnswer('climb', { correct: false, elapsedMs: 0, limitMs: 1 }).points;
+  await Promise.all(missed.map((p: any) => supabaseDb(`live_quiz_players?id=eq.${q(String(p.id))}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ score: clampScore(Number(p.score || 0), penalty), streak: 0 }),
+  })));
+}
 
 export async function POST(request: NextRequest) {
   const teacher = await requireTeacher(request);
@@ -88,8 +107,9 @@ export async function POST(request: NextRequest) {
     const scheduledOpen = transition.status === 'answering'
       ? answersOpenAt(String(quiz.status), quiz.question_started_at)
       : null;
+    // Only move from the status we just checked, so two requests can't both apply it.
     const updated = await supabaseDb(
-      `live_quizzes?id=eq.${q(quizId)}`,
+      `live_quizzes?id=eq.${q(quizId)}&status=eq.${q(String(quiz.status))}`,
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -102,7 +122,16 @@ export async function POST(request: NextRequest) {
       },
     );
 
-    return NextResponse.json(Array.isArray(updated) ? updated[0] || null : updated);
+    const row = Array.isArray(updated) ? updated[0] || null : updated;
+    if (!row) {
+      const latest = await supabaseDb(`live_quizzes?id=eq.${q(quizId)}&select=*&limit=1`);
+      return NextResponse.json(Array.isArray(latest) ? latest[0] || null : latest);
+    }
+    // Summit Climb: players who did not answer slide down a step and lose their streak.
+    if (transition.status === 'results' && quiz.game_mode === 'climb') {
+      await penalizeMissedClimb(quizId, Number(quiz.current_question)).catch((error) => console.error('[Live Quiz] climb penalty failed:', error));
+    }
+    return NextResponse.json(row);
   } catch (error) {
     console.error('[Teacher Live Quiz Transition API] POST failed:', error);
     return NextResponse.json({

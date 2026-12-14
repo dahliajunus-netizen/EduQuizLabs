@@ -5,8 +5,9 @@ import { supabaseDb } from '@/lib/server/supabase';
 const q = (value: string) => encodeURIComponent(value);
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export const QUIZ_FIELDS = 'id,title,class_code,teacher_id,game_code,status,current_question,is_template,question_started_at,created_at';
-export const QUESTION_FIELDS = 'id,quiz_id,question_order,question,option_a,option_b,option_c,option_d,correct_answer,time_limit_seconds';
+export const QUIZ_FIELDS = 'id,title,class_code,teacher_id,game_code,status,current_question,is_template,question_started_at,created_at,game_mode,team_count,is_public,description,subject,grade_level,published_at,use_count,source_quiz_id';
+export const QUESTION_FIELDS = 'id,quiz_id,question_order,question,option_a,option_b,option_c,option_d,correct_answer,time_limit_seconds,explanation';
+export const PLAYER_FIELDS = 'id,nickname,score,total_response_time_ms,correct_answers,team,streak';
 
 export function generateGameCode(length = 6) {
   return Array.from({ length }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');

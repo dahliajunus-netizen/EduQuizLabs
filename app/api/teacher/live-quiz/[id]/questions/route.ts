@@ -29,6 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const choices = { option_a: text('option_a'), option_b: text('option_b'), option_c: text('option_c'), option_d: text('option_d') };
     const correct = text('correct_answer').toUpperCase();
     const limit = Number(body?.time_limit_seconds ?? 30);
+    const explanation = text('explanation').slice(0, 500) || null;
     if (!question || question.length > 500 || Object.values(choices).some(v => !v || v.length > 200)) {
       return NextResponse.json({ error: 'Fill the question and all four answers.' }, { status: 400 });
     }
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
       body: JSON.stringify({
-        quiz_id: owned.quiz.id, question_order: existing.length, question, ...choices, correct_answer: correct, time_limit_seconds: limit,
+        quiz_id: owned.quiz.id, question_order: existing.length, question, ...choices, correct_answer: correct, time_limit_seconds: limit, explanation,
       }),
     });
     return NextResponse.json(Array.isArray(rows) ? rows[0] : rows, { status: 201 });

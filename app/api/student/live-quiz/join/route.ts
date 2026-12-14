@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedUser, supabaseDb } from '@/lib/server/supabase';
 import { setPlayerCookie } from '@/lib/server/live-quiz-player';
+import { PLAYER_FIELDS } from '@/lib/server/live-quiz';
+import { pickTeam } from '@/lib/quiz/live-modes';
 
 const q = (value: string) => encodeURIComponent(value);
 
-const PLAYER_FIELDS = 'id,nickname,score,total_response_time_ms,correct_answers';
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (!nickname || nickname.length > 40) return NextResponse.json({ error: 'Nickname must be 1 to 40 characters.' }, { status: 400 });
 
   try {
-    const quizzes = await supabaseDb(`live_quizzes?game_code=eq.${q(code)}&select=id,status&limit=1`);
+    const quizzes = await supabaseDb(`live_quizzes?game_code=eq.${q(code)}&select=id,status,game_mode,team_count&limit=1`);
     const quiz = Array.isArray(quizzes) ? quizzes[0] : null;
     if (!quiz?.id || quiz.status === 'draft') return NextResponse.json({ error: 'Game not found.' }, { status: 404 });
 
@@ -33,12 +34,18 @@ export async function POST(request: NextRequest) {
 
     if (quiz.status !== 'lobby') return NextResponse.json({ error: 'This game has already started.' }, { status: 409 });
 
+    // Team Clash: join the smallest team so teams stay balanced.
+    let team: number | null = null;
+    if (quiz.game_mode === 'teams') {
+      const existing = await supabaseDb(`live_quiz_players?quiz_id=eq.${q(quiz.id)}&select=team`);
+      team = pickTeam(Number(quiz.team_count) || 2, (Array.isArray(existing) ? existing : []).map((p: any) => (p.team === null ? null : Number(p.team))));
+    }
     let created: any;
     try {
       created = await supabaseDb(`live_quiz_players?select=${PLAYER_FIELDS}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
-        body: JSON.stringify({ quiz_id: quiz.id, student_id: studentId, nickname }),
+        body: JSON.stringify({ quiz_id: quiz.id, student_id: studentId, nickname, team }),
       });
     } catch (error) {
       const text = error instanceof Error ? error.message : '';
