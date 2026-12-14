@@ -102,7 +102,7 @@ function TermsContent() {
 
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-foreground">13. Contact Us</h2>
-          <p>For questions about these Terms of Service, contact us at <a href="mailto:support@eduquizlabs.com" className="text-primary underline">support@eduquizlabs.com</a>.</p>
+          <p>For questions about these Terms of Service, contact us at <a href="mailto:eduquizlabs.id@gmail.com" className="text-primary underline">eduquizlabs.id@gmail.com</a>.</p>
         </section>
 
         <p className="border-t border-border pt-6 text-xs">This document is intended to describe how EduQuizLabs is operated and is not a substitute for legal advice.</p>

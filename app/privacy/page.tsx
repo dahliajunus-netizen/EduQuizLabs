@@ -118,7 +118,7 @@ function PrivacyContent() {
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-foreground">10. Your Privacy Choices & Rights</h2>
           <p>Under UU PDP you have the right to get information about how your data is used, to correct it, to get a copy, to delete it, and to withdraw your consent. You can do several of these yourself: edit your profile in <strong>Settings</strong>, download a copy of all your data with <strong>Settings → Download my data</strong>, and delete everything with <strong>Settings → Delete account</strong>. Withdrawing consent means deleting your account.</p>
-          <p>To make a privacy or data request, contact <a href="mailto:privacy@eduquizlabs.com" className="text-primary underline">privacy@eduquizlabs.com</a>. We may need enough information to verify and safely process a request.</p>
+          <p>To make a privacy or data request, contact <a href="mailto:eduquizlabs.id@gmail.com" className="text-primary underline">eduquizlabs.id@gmail.com</a>. We may need enough information to verify and safely process a request.</p>
         </section>
 
         <section className="space-y-2">
@@ -133,7 +133,7 @@ function PrivacyContent() {
 
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-foreground">13. Contact Us</h2>
-          <p>For privacy questions, data requests, or concerns, contact <a href="mailto:privacy@eduquizlabs.com" className="text-primary underline">privacy@eduquizlabs.com</a>. For general service or account support, contact <a href="mailto:support@eduquizlabs.com" className="text-primary underline">support@eduquizlabs.com</a>.</p>
+          <p>For privacy questions, data requests, or concerns, contact <a href="mailto:eduquizlabs.id@gmail.com" className="text-primary underline">eduquizlabs.id@gmail.com</a>. For general service or account support, contact <a href="mailto:eduquizlabs.id@gmail.com" className="text-primary underline">eduquizlabs.id@gmail.com</a>.</p>
         </section>
 
         <p className="border-t border-border pt-6 text-xs">This policy is intended to explain the current operation of EduQuizLabs and is not a substitute for legal advice.</p>
