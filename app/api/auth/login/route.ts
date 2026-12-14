@@ -6,6 +6,30 @@ import { supabaseDb } from '@/lib/server/supabase';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
+const supabaseAdminKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+
+/** Shared key/window counter (same RPC as signup). Fails open so a limiter outage never locks everyone out. */
+async function withinLimit(key: string, limit: number, windowSeconds: number) {
+  if (!supabaseUrl || !supabaseAdminKey) return true;
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/consume_signup_rate_limit`, {
+      method: 'POST',
+      headers: { apikey: supabaseAdminKey, Authorization: `Bearer ${supabaseAdminKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_key: key, p_limit: limit, p_window_seconds: windowSeconds }),
+      cache: 'no-store',
+    });
+    if (!response.ok) return true;
+    return (await response.json().catch(() => true)) !== false;
+  } catch {
+    return true;
+  }
+}
+
+function clientIp(request: NextRequest) {
+  const forwarded = request.headers.get('x-forwarded-for');
+  return (forwarded ? forwarded.split(',')[0] : request.headers.get('x-real-ip') || 'unknown').trim().slice(0, 100);
+}
+
 export async function POST(request: NextRequest) {
   const blocked = csrfResponse(request);
   if (blocked) return blocked;
@@ -28,6 +52,11 @@ export async function POST(request: NextRequest) {
     }
     if (email.length > 254 || password.length > 128) {
       return NextResponse.json({ error: 'Invalid login information.' }, { status: 400 });
+    }
+
+    // Slow down password guessing: per network address and per account.
+    if (!(await withinLimit(`login-ip:${clientIp(request)}`, 30, 900)) || !(await withinLimit(`login-email:${email}`, 10, 900))) {
+      return NextResponse.json({ error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' }, { status: 429 });
     }
 
     const authResponse = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {

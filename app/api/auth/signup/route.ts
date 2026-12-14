@@ -77,11 +77,19 @@ export async function POST(request: NextRequest) {
     if (age === null) return NextResponse.json({ error: 'Please enter a valid birthday.' }, { status: 400 });
     if (role === 'teacher' && age < 21) return NextResponse.json({ error: 'Teachers must be at least 21 years old.' }, { status: 400 });
     if (role === 'parent' && age < 18) return NextResponse.json({ error: 'Parents must be at least 18 years old.' }, { status: 400 });
+    if (age < 6) return NextResponse.json({ error: 'You must be at least 6 years old to use EduQuizLabs.' }, { status: 400 });
+    // Children's data: under-13 students need a parent or guardian's agreement (UU PDP / COPPA).
+    const guardianEmail = String(body?.guardian_email ?? '').trim().toLowerCase().slice(0, 254);
+    const needsGuardian = role === 'student' && age < 13;
+    if (needsGuardian && (body?.guardian_consent !== true || !/^[^s@]+@[^s@]+.[^s@]+$/.test(guardianEmail))) {
+      return NextResponse.json({ error: 'A parent or guardian must agree, with their email, before a student under 13 can sign up.' }, { status: 400 });
+    }
+    if (needsGuardian && guardianEmail === email) return NextResponse.json({ error: "The guardian's email must be different from the student's email." }, { status: 400 });
 
     const createResponse = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
       method: 'POST',
       headers: { apikey: supabaseAdminKey, Authorization: `Bearer ${supabaseAdminKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, age, birthday, country, role } }),
+      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, age, birthday, country, role, ...(needsGuardian ? { guardian_email: guardianEmail, guardian_consent_at: new Date().toISOString() } : {}) } }),
       cache: 'no-store',
     });
     const createData = await createResponse.json().catch(() => ({}));

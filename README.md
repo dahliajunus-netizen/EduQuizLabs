@@ -1,0 +1,59 @@
+# EduQuizLabs
+
+**A free learning platform where teachers run classes, tests and live quizzes, students see their progress, and parents follow along.**
+
+Live: <https://eduquizlabs.vercel.app>
+
+Built by students of SMP Labschool Cibubur: Aidan Rayka Dewabrata, Atha Badzikh Dodi Elang Permana, Bagas Almer Dzaky, Bilal Abrizam, Maher Akbar Alvarez and Raga Natha Aditya. ISIF Gold Medalist.
+
+## The problem
+
+Many schools juggle a separate tool for class materials, another for tests, another for quizzes, and a group chat for everything else. Teachers lose time, students lose track of their progress, and parents see nothing until report cards. Online tests are also easy to cheat on by switching tabs.
+
+## What EduQuizLabs does
+
+| For | Features |
+|---|---|
+| **Teachers** | Classes with join codes · courses with materials (Canva, Google Docs/Slides and YouTube open inside the app) · assignments with grading · Test Maker with five question types · per-test analytics (average, median, pass rate against the KKM, score spread, hardest questions) · live quizzes with a QR code and a leaderboard · a feedback inbox |
+| **Tests** | Multiple choice, **complex multiple choice** (several correct answers), true/false, fill in the blank, matching · optional time limit with auto-submit · optional password · attempts limit · review after submission · optional **CBT mode**: warns when a student leaves the test tab, auto-submits after 2 warnings, blocks copy/paste |
+| **Students** | Dashboard of classes and upcoming work · a progress timeline of every graded test and assignment, filterable by class · live quizzes · moderated community chat |
+| **Parents** | Link to a child with the code from the child's Settings · read-only view of the child's classes and progress timeline |
+| **Everyone** | Feedback to the teacher or to the EduQuizLabs team · light/dark mode · 7 languages via Google Translate · works on phones |
+
+## Safety and privacy
+
+- **All data access goes through the server.** The browser never talks to the database tables directly. Each API route checks who is signed in and what they own, for example that a teacher owns the class or that a student is enrolled.
+- **Logins** are kept in HttpOnly cookies. Sign-in, sign-up, test passwords and parent codes are rate limited.
+- **Children:** students under 13 need a parent or guardian's agreement and email at sign-up. The community chat filters English and Indonesian profanity, links, phone numbers, emails and social handles, and rate-limits messages.
+- **Your data:** you can delete your account from Settings. See the [Privacy Policy](app/privacy/page.tsx).
+- **CBT limits:** CBT mode notices leaving the tab or window. It cannot see a second device.
+
+## Tech
+
+Next.js 16 (App Router, React 19) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, Auth) · Vercel.
+
+```
+app/            pages and API routes (app/api/**/route.ts)
+components/     shared UI (analytics, chat, navbar, …)
+lib/            scoring, chat moderation, embed links, server helpers
+supabase/       SQL migrations
+tests/          unit tests (node --test)
+```
+
+## Run it locally
+
+1. Install Node.js 24 and pnpm 10.
+2. Create `.env.local`:
+   ```
+   NEXT_PUBLIC_SUPABASE_URL=...
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+   SUPABASE_SERVICE_ROLE_KEY=...   # server only, never expose
+   ```
+3. Apply the SQL files in `supabase/migrations/` to your Supabase project in date order.
+4. Start the app:
+   ```
+   pnpm install
+   pnpm dev
+   ```
+
+Checks (the same as CI): `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.

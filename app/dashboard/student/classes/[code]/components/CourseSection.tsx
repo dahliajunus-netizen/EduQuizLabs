@@ -21,16 +21,10 @@ export default function CourseSection({ course, isOpen, teacher, onToggle, onAdd
     const confirmed=window.confirm(`Are you sure you want to leave ${course.class_code}? You will lose access to this class.`);
     if(!confirmed)return;
     try{
-      let studentId='';
-      const raw=localStorage.getItem('current_user');
-      if(raw){
-        const u=JSON.parse(raw);
-        studentId=String(u.student_id ?? u.id ?? u.user_id ?? u.uid ?? u.user?.student_id ?? u.user?.id ?? '');
-      }
-      if(!studentId)throw new Error('Could not identify your student account. Please sign in again.');
       setLeaving(true);
-      const response=await fetch(`${url}/rest/v1/student_classes?code=eq.${encodeURIComponent(course.class_code)}&student_id=eq.${encodeURIComponent(studentId)}`,{method:'DELETE',headers});
-      if(!response.ok)throw new Error((await response.text())||'Failed to leave class.');
+      // The server knows who is signed in; the browser cannot write to the table directly.
+      const response=await fetch(`/api/student/classes/leave?code=${encodeURIComponent(course.class_code)}`,{method:'DELETE',credentials:'include'});
+      if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body?.error||'Failed to leave class.');}
       window.location.href='/dashboard/student';
     }catch(error){
       setLeaving(false);

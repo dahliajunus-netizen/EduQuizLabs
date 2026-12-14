@@ -18,6 +18,11 @@ export function IntroScreen() {
     // Wait until next-themes resolves light/dark, including the system preference.
     if (!resolvedTheme || startedRef.current) return
 
+    // Skip the ~1.8 MB intro on slow or data-saving connections and for reduced motion.
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || /(^|-)(2g|3g)$/.test(connection?.effectiveType || '')) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+
     try {
       if (window.sessionStorage.getItem(SESSION_KEY) === 'true') return
       window.sessionStorage.setItem(SESSION_KEY, 'true')

@@ -66,7 +66,23 @@ export async function DELETE(request: NextRequest) {
     if (!course?.class_code || !(await requireTeacherClassOwnership(user.id, String(course.class_code)))) {
       return NextResponse.json({ error: 'You do not own this course.' }, { status: 403 });
     }
-    await supabaseDb(`class_courses?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    // Delete everything inside the course first; the tables have no cascading keys.
+    const q = (v: string) => encodeURIComponent(v);
+    const list = (rows: unknown) => (Array.isArray(rows) ? rows : []).map((r: any) => String(r.id)).filter(Boolean);
+    const inList = (ids: string[]) => ids.map((x) => `"${x}"`).join(',');
+    const assignmentIds = list(await supabaseDb(`course_assignments?course_id=eq.${q(id)}&select=id`));
+    if (assignmentIds.length) await supabaseDb(`assignment_submissions?assignment_id=in.(${inList(assignmentIds)})`, { method: 'DELETE' });
+    await supabaseDb(`course_assignments?course_id=eq.${q(id)}`, { method: 'DELETE' });
+    const testIds = list(await supabaseDb(`tests?course_id=eq.${q(id)}&select=id`));
+    if (testIds.length) {
+      const filter = `test_id=in.(${inList(testIds)})`;
+      await supabaseDb(`test_questions?${filter}`, { method: 'DELETE' });
+      await supabaseDb(`test_submissions?${filter}`, { method: 'DELETE' });
+      await supabaseDb(`test_attempts?${filter}`, { method: 'DELETE' });
+      await supabaseDb(`tests?id=in.(${inList(testIds)})`, { method: 'DELETE' });
+    }
+    await supabaseDb(`course_materials?course_id=eq.${q(id)}`, { method: 'DELETE' });
+    await supabaseDb(`class_courses?id=eq.${q(id)}`, { method: 'DELETE' });
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     console.error('[Class Courses API] DELETE failed:', error);

@@ -48,6 +48,21 @@ export default function Page() {
     return () => { cancelled = true }
   }, [router])
 
+  // The promo video (about 3 MB) only downloads and plays once it is on screen,
+  // so the sign-in form loads fast on mobile data.
+  useEffect(() => {
+    const video = promoVideoRef.current
+    if (!video || checkingSession) return
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) void video.play().catch(() => {})
+        else video.pause()
+      }
+    }, { threshold: 0.35 })
+    observer.observe(video)
+    return () => observer.disconnect()
+  }, [checkingSession])
+
   if (checkingSession) {
     return <main className="flex min-h-screen items-center justify-center bg-background" aria-label="Loading account" />
   }
@@ -92,11 +107,10 @@ export default function Page() {
                 ref={promoVideoRef}
                 className="block aspect-video w-full object-cover"
                 src="/why-eduquizlabs-standard.mp4"
-                autoPlay
                 muted
                 loop
                 playsInline
-                preload="metadata"
+                preload="none"
                 aria-label="Why EduQuizLabs promotional video"
               />
               <button

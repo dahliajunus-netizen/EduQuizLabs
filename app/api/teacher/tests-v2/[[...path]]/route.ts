@@ -174,11 +174,17 @@ export async function DELETE(request: NextRequest) {
     const auth = await authorize(request);
     if (auth.error) return auth.error;
     const table = tableFromPath(request);
-    const id = request.nextUrl.searchParams.get('id');
+    // The browser sends PostgREST-style filters (id=eq.<uuid>).
+    const rawId = request.nextUrl.searchParams.get('id');
+    const id = rawId?.startsWith('eq.') ? rawId.slice(3) : rawId;
     if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 });
 
     if (table === 'tests') {
       if (!(await ownedTest(auth.user!.id, id))) return NextResponse.json({ error: 'Not authorized.' }, { status: 403 });
+      const filter = `test_id=eq.${encodeURIComponent(id)}`;
+      await dbQuery(`test_questions?${filter}`, { method: 'DELETE' });
+      await dbQuery(`test_submissions?${filter}`, { method: 'DELETE' });
+      await dbQuery(`test_attempts?${filter}`, { method: 'DELETE' });
       await dbQuery(`tests?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
       return NextResponse.json({ ok: true });
     }

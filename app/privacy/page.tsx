@@ -25,7 +25,7 @@ function PrivacyContent() {
 
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated: August 28, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground">Last updated: December 14, 2026</p>
       </div>
 
       <div className="space-y-7 text-sm leading-relaxed text-muted-foreground">
@@ -38,9 +38,12 @@ function PrivacyContent() {
           <h2 className="text-lg font-semibold text-foreground">2. Information We Collect</h2>
           <p>Depending on how you use the platform, we may collect:</p>
           <ul className="list-disc space-y-1 pl-5">
-            <li><strong>Account information:</strong> full name, email address, country, date of birth, age, and account role such as student or teacher.</li>
+            <li><strong>Account information:</strong> full name, email address, country, date of birth, age, and account role (student, teacher or parent). For students under 13, the email of the parent or guardian who agreed to the account and the time they agreed.</li>
             <li><strong>Authentication information:</strong> password credentials handled by our authentication system. Passwords are stored in hashed form rather than as readable passwords.</li>
             <li><strong>Educational activity:</strong> classes joined or created, courses, tests, quizzes, assignments, answers, scores, submissions, completion information, and related learning activity.</li>
+            <li><strong>Test monitoring (CBT mode):</strong> when a teacher turns on CBT mode for a test, we record how many times the student left the test tab or window during that attempt. We do not record the screen, camera, other tabs or what the student did elsewhere.</li>
+            <li><strong>Parent links:</strong> which parent accounts a student has linked by sharing their parent code. Linked parents can see that student&apos;s classes and scores, read-only.</li>
+            <li><strong>Community chat and feedback:</strong> messages you post in the community chat (visible to signed-in users, with your name, role and country) and feedback you send to a teacher or to the EduQuizLabs team.</li>
             <li><strong>User-created content:</strong> questions, answers, course materials, assignments, images, links, and other content submitted to the platform.</li>
             <li><strong>Technical information:</strong> information that may be generated when the service is used, such as browser/device information, request information, security logs, and basic usage information.</li>
           </ul>
@@ -53,6 +56,7 @@ function PrivacyContent() {
             <li>Create and manage accounts and authenticate users.</li>
             <li>Provide courses, classes, tests, assignments, quizzes, live quizzes, results, and educational analytics.</li>
             <li>Connect students with the classes and educational content they are authorized to access.</li>
+            <li>Automatically filter community chat messages for profanity, links and personal contact details, and limit how often messages can be sent, to keep students safe.</li>
             <li>Maintain platform reliability, prevent abuse, investigate security incidents, and troubleshoot problems.</li>
             <li>Improve the usability, performance, and functionality of EduQuizLabs.</li>
             <li>Respond to support requests and privacy or account-related requests.</li>
@@ -63,6 +67,7 @@ function PrivacyContent() {
           <h2 className="text-lg font-semibold text-foreground">4. Educational & Student Privacy</h2>
           <p>EduQuizLabs is designed for educational use and may process information relating to students and their learning activity. We do not sell personal information or educational records to advertisers, and we do not use student educational data for targeted advertising.</p>
           <p>Teachers, schools, parents, and other authorized adults remain responsible for using the platform in accordance with the policies and permissions that apply to their educational setting. Where applicable, they should ensure that students have the appropriate authorization to use the service.</p>
+          <p><strong>Children under 13.</strong> A student under 13 can only create an account after a parent or guardian agrees and gives their email address. Users must be at least 6 years old. A parent or guardian may ask us to review or delete their child&apos;s information at any time using the contact details below, and can also link a parent account to follow the child&apos;s progress.</p>
         </section>
 
         <section className="space-y-2">
@@ -97,7 +102,7 @@ function PrivacyContent() {
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-foreground">9. Data Retention & Deletion</h2>
           <p>We retain information for as long as reasonably necessary to provide the service, maintain security and records, resolve disputes, enforce our terms, or satisfy applicable legal requirements. Retention periods may vary depending on the type of information and the purpose for which it is used.</p>
-          <p>You may request deletion of your account and associated personal information by contacting us. Some information may need to be retained where required by law or reasonably necessary for legitimate operational, security, or dispute-resolution purposes.</p>
+          <p>You can delete your account at any time from <strong>Settings → Delete account</strong>. This permanently removes your profile, class memberships, test results, submissions, chat messages and parent links. Teachers delete their classes first. Feedback you sent is kept without your name. You may also request deletion by contacting us. Some information may need to be retained where required by law or reasonably necessary for legitimate operational, security, or dispute-resolution purposes.</p>
         </section>
 
         <section className="space-y-2">

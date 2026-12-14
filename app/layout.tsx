@@ -23,8 +23,11 @@ const instrumentSerif = Instrument_Serif({
 })
 
 export const metadata: Metadata = {
-  title: 'EduQuizLabs',
-  description: 'Create, share, and take quizzes with EduQuizLabs.',
+  title: { default: 'EduQuizLabs: classes, tests and live quizzes for schools', template: '%s · EduQuizLabs' },
+  description: 'EduQuizLabs is a free learning platform where teachers run classes, tests with optional CBT mode and live quizzes, students track their progress, and parents follow along.',
+  applicationName: 'EduQuizLabs',
+  keywords: ['LMS', 'quiz', 'online test', 'CBT', 'live quiz', 'education', 'Indonesia', 'students', 'teachers'],
+  openGraph: { title: 'EduQuizLabs', description: 'Classes, tests with CBT mode, live quizzes, score analytics and a parent view in one place.', siteName: 'EduQuizLabs', type: 'website' },
   icons: {
     icon: '/image-removebg-preview (3) (2).png',
     shortcut: '/image-removebg-preview (3) (2).png',

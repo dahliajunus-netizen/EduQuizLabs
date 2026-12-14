@@ -160,11 +160,6 @@ function rewriteStudentQuizRead(requestUrl: string, method: string) {
       return apiUrl.toString()
     }
     if (!['GET', 'HEAD'].includes(method.toUpperCase())) return requestUrl
-    const role = getCurrentRole()
-    if (role === 'student') {
-      if (parsed.pathname === '/rest/v1/tests') parsed.pathname = '/rest/v1/student_visible_tests'
-      else if (parsed.pathname === '/rest/v1/test_questions') parsed.pathname = '/rest/v1/student_visible_test_questions'
-    }
     // Live Quiz uses the deployed base tables directly; do not rewrite
     // reads to public views that are not present in the current schema.
     return parsed.toString()

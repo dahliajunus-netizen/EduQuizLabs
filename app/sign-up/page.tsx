@@ -42,6 +42,8 @@ export default function SignUpPage() {
   const [countrySearch, setCountrySearch] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [guardianConsent, setGuardianConsent] = useState(false);
+  const [guardianEmail, setGuardianEmail] = useState('');
   const monthRef = useRef<HTMLInputElement>(null);
   const yearRef = useRef<HTMLInputElement>(null);
   const countryDropdownRef = useRef<HTMLDivElement>(null);
@@ -155,10 +157,14 @@ export default function SignUpPage() {
     if (age === null) { setAgeError('Please enter a valid birthday.'); setLoading(false); return; }
     if (role === 'teacher' && age < 21) { setAgeError('Teachers must be at least 21 years old.'); setLoading(false); return; }
     if (role === 'parent' && age < 18) { setAgeError('Parents must be at least 18 years old.'); setLoading(false); return; }
+    if (age < 6) { setAgeError('You must be at least 6 years old to use EduQuizLabs.'); setLoading(false); return; }
+    const needsGuardian = role === 'student' && age < 13;
+    if (needsGuardian && !guardianConsent) { setError('A parent or guardian must agree before a student under 13 can sign up.'); setLoading(false); return; }
+    if (needsGuardian && !/^[^s@]+@[^s@]+.[^s@]+$/.test(guardianEmail.trim())) { setError("Enter your parent or guardian's email."); setLoading(false); return; }
     if (password.length < 8) { setPasswordError('Password must be at least 8 characters long.'); setLoading(false); return; }
     if (password !== confirmPassword) { setError('Passwords do not match.'); setLoading(false); return; }
     try {
-      const response = await fetch('/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ full_name: fullName, email: normalizedEmail, age, birthday: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`, country: selectedCountry, role, password }), cache: 'no-store' });
+      const response = await fetch('/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ full_name: fullName, email: normalizedEmail, age, birthday: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`, country: selectedCountry, role, password, guardian_consent: guardianConsent, guardian_email: guardianEmail.trim().toLowerCase() }), cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.user?.id || !data?.access_token) throw new Error(String(data?.error || 'Unable to create account.'));
       localStorage.setItem('supabase_access_token', data.access_token);
@@ -275,6 +281,20 @@ export default function SignUpPage() {
               <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             </div>
           </div>
+
+          {role === 'student' && (() => { const a = calculateExactAge(day, month, year); return a !== null && a < 13; })() && (
+            <div className="edu-enter space-y-3 rounded-xl border border-amber-300/60 bg-amber-50 p-4 text-sm dark:border-amber-900/60 dark:bg-amber-950/20">
+              <p className="font-semibold">Students under 13 need a parent or guardian</p>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="guardian-email">Parent or guardian email <span className="text-red-500">*</span></Label>
+                <Input id="guardian-email" type="email" autoComplete="off" value={guardianEmail} onChange={e => setGuardianEmail(e.target.value)} placeholder="parent@example.com" className="h-11 bg-card" />
+              </div>
+              <label className="flex cursor-pointer items-start gap-2 leading-5">
+                <input type="checkbox" className="mt-0.5 size-4" checked={guardianConsent} onChange={e => setGuardianConsent(e.target.checked)} />
+                <span>My parent or guardian has read the Privacy Policy and agrees that I can create this account.</span>
+              </label>
+            </div>
+          )}
 
           <Button type="submit" disabled={loading} className="mt-2 h-11 w-full text-base">
             {loading ? <><Loader2 className="size-4 animate-spin" /> Creating account...</> : 'Sign Up'}
