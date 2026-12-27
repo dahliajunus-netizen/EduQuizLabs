@@ -41,3 +41,16 @@ export function createServerClock(window = 12) {
 export function afterResults(index: number, total: number) {
   return index + 1 >= total ? 'finished' : 'intermission';
 }
+
+const phase = ['draft', 'lobby', 'question_reveal', 'answering', 'results', 'intermission', 'finished'];
+type Snapshot = { id: string; status: string; current_question: number };
+
+// Reject the whole snapshot, including player statistics, if a delayed poll
+// would roll a round back. A reconnect may legitimately skip several phases.
+export function acceptsSnapshot(previous: Snapshot | null, next: Snapshot) {
+  if (!previous || previous.id !== next.id) return true;
+  if (previous.status === 'finished') return next.status === 'finished';
+  if (next.current_question !== previous.current_question)
+    return next.current_question > previous.current_question;
+  return phase.indexOf(next.status) >= phase.indexOf(previous.status);
+}

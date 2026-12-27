@@ -1,3 +1,4 @@
+import { signalRoom } from '@/lib/server/live-signal';
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedUser, supabaseDb } from '@/lib/server/supabase';
 import { setPlayerCookie } from '@/lib/server/live-quiz-player';
@@ -59,6 +60,7 @@ export async function POST(request: NextRequest) {
 
     const player = Array.isArray(created) ? created[0] : created;
     if (!player?.id) throw new Error('Player was not returned after joining.');
+    signalRoom(String(quiz.id), 'host');
     const response = NextResponse.json({ player }, { status: 201 });
     setPlayerCookie(response, String(quiz.id), String(player.id));
     return response;

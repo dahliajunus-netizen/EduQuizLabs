@@ -31,21 +31,21 @@ export const GAME_MODES: ModeInfo[] = [
   {
     id: 'confidence',
     name: 'Confidence Bet',
-    tagline: 'Before answering, bet how sure you are. Knowing what you know is the skill.',
+    tagline: 'Choose your answer, then lock it with a confidence multiplier.',
     rules: [
-      'Pick 1×, 2× or 3× before you answer.',
-      'Right: 100 × your bet. Wrong: lose 50 for every level above 1×.',
-      'At the end you see how well your confidence matched your answers.',
+      'Select an answer, then tap 1×, 2× or 3× to submit before time runs out.',
+      'Earn 100, 200 or 300 points. A miss costs 0, 50 or 100 points.',
+      'Two correct picks in a row activate a shield. Your next wrong pick costs nothing and resets the streak.',
     ],
   },
   {
     id: 'climb',
     name: 'Summit Climb',
-    tagline: 'Race up the mountain. Steady, accurate answers beat lucky guesses.',
+    tagline: 'Pick a trail each round and race your classmates to the summit.',
     rules: [
-      'Correct answer: climb 2 steps. Answer in the first 40% of the time: +1 step.',
-      'Three or more correct in a row: +1 bonus step on every answer.',
-      'Wrong or no answer: slide down 1 step and your streak resets.',
+      'Trail earns 20 m, or 30 m in the first 40% of the timer. A miss costs 10 m.',
+      'Ridge earns 40 m while the speed window is open, then 10 m. A miss costs 20 m.',
+      'Earn 10 m extra on your third correct answer in a row and each one after. A timeout costs 10 m and resets your streak.',
     ],
   },
 ];
@@ -72,7 +72,8 @@ export type AnswerInput = {
   limitMs: number;
   /** Confidence Bet only: 1-3. */
   wager?: number | null;
-  /** Summit Climb only: correct answers in a row before this one. */
+  route?: 'trail' | 'ridge';
+  /** Correct answers in a row before this one. */
   streak?: number;
 };
 
@@ -88,6 +89,9 @@ export function cleanWager(value: unknown): 1 | 2 | 3 {
   return n === 2 || n === 3 ? n : 1;
 }
 
+export const SPEED_WINDOW = 0.4;
+export const shieldReady = (streak = 0) => streak >= 2;
+
 export function scoreAnswer(mode: GameMode, input: AnswerInput): AnswerScore {
   const streak = input.correct ? Math.max(0, input.streak || 0) + 1 : 0;
   const share = input.limitMs > 0 ? Math.min(1, Math.max(0, input.elapsedMs / input.limitMs)) : 1;
@@ -96,11 +100,15 @@ export function scoreAnswer(mode: GameMode, input: AnswerInput): AnswerScore {
       return { points: input.correct ? 100 + Math.round(50 * (1 - share)) : 0, streak };
     case 'confidence': {
       const wager = cleanWager(input.wager);
-      return { points: input.correct ? 100 * wager : wager > 1 ? -50 * (wager - 1) : 0, streak };
+      return { points: input.correct ? 100 * wager : wager > 1 && !shieldReady(input.streak) ? -50 * (wager - 1) : 0, streak };
     }
-    case 'climb':
-      if (!input.correct) return { points: -1, streak };
-      return { points: 2 + (share <= 0.4 ? 1 : 0) + (streak >= 3 ? 1 : 0), streak };
+    case 'climb': {
+      const ridge = input.route === 'ridge';
+      if (!input.correct) return { points: ridge ? -2 : -1, streak };
+      const fast = share <= SPEED_WINDOW;
+      const base = ridge ? (fast ? 4 : 1) : (fast ? 3 : 2);
+      return { points: base + (streak >= 3 ? 1 : 0), streak };
+    }
     default:
       return { points: input.correct ? 1 : 0, streak };
   }
@@ -149,5 +157,5 @@ export function calibration(answers: Array<{ wager?: number | null; correct: boo
 
 /** Summit Climb: steps needed for the summit flag (an excellent but reachable run). */
 export function summitSteps(questionCount: number) {
-  return Math.max(6, Math.round(questionCount * 3));
+  return Math.max(3, Math.round(questionCount * 3));
 }
