@@ -18,13 +18,13 @@ Many schools juggle a separate tool for class materials, another for tests, anot
 | **Tests** | Multiple choice, **complex multiple choice** (several correct answers), true/false, fill in the blank, matching · optional time limit with auto-submit · optional password · attempts limit · review after submission · optional **CBT mode**: warns when a student leaves the test tab, auto-submits after 2 warnings, blocks copy/paste |
 | **Students** | Dashboard of classes and upcoming work · a progress timeline of every graded test and assignment, filterable by class · live quizzes · moderated community chat |
 | **Parents** | Link to a child with the code from the child's Settings · read-only view of the child's classes and progress timeline |
-| **Everyone** | Feedback to the teacher or to the EduQuizLabs team · light/dark mode · 7 languages via Google Translate · works on phones |
+| **Everyone** | Feedback to the teacher or to the EduQuizLabs team · light/dark mode · 8 languages including Malay via Google Translate · works on phones |
 
 ## Safety and privacy
 
 - **All data access goes through the server.** The browser never talks to the database tables directly. Each API route checks who is signed in and what they own, for example that a teacher owns the class or that a student is enrolled.
 - **Logins** are kept in HttpOnly cookies. Sign-in, sign-up, test passwords and parent codes are rate limited.
-- **Children:** students under 13 need a parent or guardian's agreement and email at sign-up. The community chat filters English and Indonesian profanity, links, phone numbers, emails and social handles, and rate-limits messages.
+- **Children:** students under 18 need a parent or guardian's agreement and email at sign-up. The community chat filters English and Indonesian profanity, links, phone numbers, emails and social handles, and rate-limits messages.
 - **Your data:** you can delete your account from Settings. See the [Privacy Policy](app/privacy/page.tsx).
 - **CBT limits:** CBT mode notices leaving the tab or window. It cannot see a second device.
 
@@ -57,3 +57,10 @@ tests/          unit tests (node --test)
    ```
 
 Checks (the same as CI): `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`.
+
+## Competition release checklist
+
+- Apply `supabase/migrations/20261227090000_test_deadlines.sql` before using timed deadlines. Existing timestamps with time zone are left alone. Legacy dates keep the midnight UTC cutoff. Check the course card and the student's test list in both Jakarta and Kuala Lumpur. The date may differ, but both must represent the same instant.
+- The [account help page](app/account-help/page.tsx) shows the support contact by default. To enable email codes, configure Supabase Auth email confirmation, SMTP delivery, and the **Confirm signup** and **Reset password** [email templates](https://supabase.com/docs/guides/auth/auth-email-templates) to include `{{ .Token }}`. Enable `NEXT_PUBLIC_EMAIL_CODES=true` at build time and runtime in staging first, then rebuild. Test registration, [confirmation resend](https://supabase.com/docs/reference/javascript/auth-resend), password reset, and expired codes with a controlled inbox before enabling production. Existing accounts are not automatically reverified. A verified mailbox does not establish a teacher's identity or verify a guardian's consent.
+- Use three separate browser profiles with test data. Create a course, use **Add → Test**, and publish two questions. Submit one correct answer and one wrong answer. Expect 50/100 for all three roles and 50/50 plus 0/50 in the teacher's Results table. Test **Review attempt** and the attempt limit.
+- Test **Next** and **Submit** on small screens. With one or three live questions, check that only intermediate results lead to another question, and the last results lead to the podium. Run a rehearsal on real devices with the expected number of participants.

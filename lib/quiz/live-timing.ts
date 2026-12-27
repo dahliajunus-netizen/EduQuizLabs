@@ -36,3 +36,8 @@ export function createServerClock(window = 12) {
     },
   };
 }
+
+/** Question indices are zero-based. Only pause between actual questions. */
+export function afterResults(index: number, total: number) {
+  return index + 1 >= total ? 'finished' : 'intermission';
+}

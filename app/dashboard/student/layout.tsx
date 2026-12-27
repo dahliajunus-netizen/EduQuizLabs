@@ -20,7 +20,7 @@ export default function StudentDashboardLayout({
   return (
     <RoleGuard role="student" allowTeacherClassPages={allowTeacherClassPages}>
       {children}
-      <CommunityChat />
+      {!pathname.startsWith('/dashboard/student/tests/') && <CommunityChat />}
     </RoleGuard>
   );
 }

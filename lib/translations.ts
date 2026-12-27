@@ -28,6 +28,7 @@ export const translations = {
     backToDashboard: 'डैशबोर्ड पर वापस जाएँ', classCode: 'कक्षा कोड', createNewCourse: 'नया पाठ्यक्रम बनाएँ', courses: 'पाठ्यक्रम', teacherAnnouncementsMaterials: 'शिक्षक की घोषणाएँ और सामग्री', noCoursesCreated: 'इस कक्षा की शिक्षक घोषणाएँ, सामग्री और क्विज़ यहाँ दिखाई देंगे। अभी तक कोई पाठ्यक्रम नहीं बनाया गया है।', courseMaterialsDescription: 'के लिए पाठ्यक्रम सामग्री, असाइनमेंट और पाठ', willAppearHere: 'यहाँ दिखाई देंगे।', materials: 'सामग्री', addMaterial: 'सामग्री जोड़ें', noMaterials: 'अभी तक इस पाठ्यक्रम में कोई सामग्री नहीं जोड़ी गई है।', createNewCourseModal: 'नया पाठ्यक्रम बनाएँ', courseName: 'पाठ्यक्रम का नाम', courseNamePlaceholder: 'उदा.: गणित - मॉड्यूल 1', createCourse: 'पाठ्यक्रम बनाएँ', addMaterialModal: 'सामग्री जोड़ें', addingTo: 'इसमें जोड़ रहे हैं', name: 'नाम', materialNamePlaceholder: 'उदा.: अध्याय 1 के नोट्स', link: 'लिंक', createMaterial: 'सामग्री बनाएँ', materialLinkPlaceholder: 'https://example.com/material',
   },
   // These languages use Google Translate for the rest of the page. English is the local fallback for UI keys not translated here.
+  ms: {},
   'zh-CN': {},
   fr: {},
   ar: {},

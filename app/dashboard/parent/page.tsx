@@ -21,6 +21,7 @@ export default function ParentDashboardPage() {
   const id = language === 'id';
   const [children, setChildren] = useState<Child[]>([]);
   const [selected, setSelected] = useState<string>('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,8 @@ export default function ParentDashboardPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
+    setError('');
     try {
       const r = await fetch('/api/parent/children', { credentials: 'include', cache: 'no-store' });
       const data = await r.json().catch(() => ({}));
@@ -45,6 +48,7 @@ export default function ParentDashboardPage() {
       setChildren(list);
       setSelected((current) => (list.some((c) => c.id === current) ? current : list[0]?.id || ''));
     } catch (e) {
+      setLoadFailed(true);
       setError(e instanceof Error ? e.message : 'Could not load your children.');
     } finally {
       setLoading(false);
@@ -107,12 +111,13 @@ export default function ParentDashboardPage() {
               : "Follow your child's classes and scores. Ask your child for the parent code on their Settings page."}
           </p>
           <form onSubmit={linkChild} className="mt-5 flex max-w-lg flex-wrap gap-2">
-            <Input
+            <label className="w-full text-sm font-medium" htmlFor="parent-code">{id ? 'Kode orang tua (8 karakter)' : 'Parent code (8 characters)'}</label>
+            <Input id="parent-code"
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
-              placeholder={id ? 'Kode orang tua (8 karakter)' : 'Parent code (8 characters)'}
+              placeholder="XXXXXXXX"
               className="h-11 min-w-0 flex-1 font-mono tracking-widest"
-              aria-label="Parent code"
+              maxLength={8}
               autoComplete="off"
             />
             <Button type="submit" className="h-11" disabled={busy || code.length !== 8}>
@@ -126,6 +131,8 @@ export default function ParentDashboardPage() {
 
         {loading ? (
           <div className="space-y-4"><div className="edu-skeleton h-20 rounded-2xl" /><div className="edu-skeleton h-64 rounded-2xl" /></div>
+        ) : loadFailed ? (
+          <Button onClick={() => void load()}>{id ? 'Coba lagi' : 'Try again'}</Button>
         ) : children.length === 0 ? (
           <div className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             <Users className="mx-auto mb-3 size-8" />
@@ -159,6 +166,12 @@ export default function ParentDashboardPage() {
                   </Button>
                 </section>
 
+                {child.scores.length > 0 && (
+                  <aside className="rounded-2xl border bg-muted/30 p-5 text-sm">
+                    <h2 className="mb-2 font-bold">{id ? 'Coba di rumah' : 'Try this at home'}</h2>
+                    {id ? 'Minta anak menjelaskan satu soal yang sulit, lalu coba soal serupa dengan contoh berbeda.' : 'Ask your child to explain one tricky question. Change the example and let them try again, then ask what made them feel more confident.'}
+                  </aside>
+                )}
                 <ScoreAnalytics
                   key={child.id}
                   language={language}
@@ -175,7 +188,7 @@ export default function ParentDashboardPage() {
                   ) : (
                     <div className="edu-stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {child.classes.map((c) => {
-                        const classScores = child.scores.filter((s) => s.classCode === c.code);
+                        const classScores = child.scores.filter((s) => s.classCode === c.code && s.kind !== 'assignment');
                         const avg = classScores.length ? classScores.reduce((sum, s) => sum + s.score, 0) / classScores.length : null;
                         return (
                           <div key={c.code} className="edu-lift rounded-xl border p-4">

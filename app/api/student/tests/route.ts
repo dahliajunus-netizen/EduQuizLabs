@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
       `tests?published=eq.true&class_code=in.(${filter})&select=id,class_code,title,description,published,created_at,due_date,time_limit_minutes,max_attempts,allow_review&order=created_at.desc`
     );
     const submissions = await supabaseDb(
-      `test_submissions?student_id=eq.${encodeURIComponent(user.id)}&select=id,test_id,student_id,score&order=id.desc`
+      `test_submissions?student_id=eq.${encodeURIComponent(user.id)}&select=id,test_id,student_id,score&order=submitted_at.desc.nullslast,id.desc`
     );
 
     return NextResponse.json({

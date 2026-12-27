@@ -262,7 +262,7 @@ export function ScoreAnalytics({
                   </div>
                   <div ref={boxRef} className="relative overflow-x-auto rounded-xl border bg-muted/10" onMouseLeave={() => setHover(null)}>
                     <div className="relative" style={{ width }}>
-                      <svg viewBox={`0 0 ${width} ${H}`} width={width} height={H} className="block" role="img" aria-label={`${title}: ${ordered.length} scores from ${shortDate(first?.date)} to ${shortDate(last?.date)}`}>
+                      <svg viewBox={`0 0 ${width} ${H}`} width={width} height={H} className="block" role="img" aria-label={`${title}: ${ordered.length} ${ordered.length===1?'score':'scores'} from ${shortDate(first?.date)} to ${shortDate(last?.date)}`}>
                         {[0, 25, 50, 75, 100].map((v) => (
                           <g key={v}>
                             <line x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} className="stroke-border" strokeWidth={1} />

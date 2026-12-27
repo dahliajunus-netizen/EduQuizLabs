@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authMailRequest } from '@/lib/server/account-mail';
 import { csrfResponse } from '@/lib/server/csrf';
 import { setAuthCookies } from '@/lib/server/auth-cookies';
 
@@ -92,10 +93,11 @@ export async function POST(request: NextRequest) {
     const consentAt = new Date().toISOString();
     if (needsGuardian && guardianEmail === email) return NextResponse.json({ error: "The guardian's email must be different from the student's email." }, { status: 400 });
 
+    const verifyEmail = process.env.NEXT_PUBLIC_EMAIL_CODES === 'true';
     const createResponse = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
       method: 'POST',
       headers: { apikey: supabaseAdminKey, Authorization: `Bearer ${supabaseAdminKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { full_name: fullName, age, birthday, country, role, privacy_consent_at: consentAt, privacy_policy_version: PRIVACY_POLICY_VERSION, ...(needsGuardian ? { guardian_email: guardianEmail, guardian_consent_at: consentAt } : {}) } }),
+      body: JSON.stringify({ email, password, email_confirm: !verifyEmail, user_metadata: { full_name: fullName, age, birthday, country, role, privacy_consent_at: consentAt, privacy_policy_version: PRIVACY_POLICY_VERSION, ...(needsGuardian ? { guardian_email: guardianEmail, guardian_consent_at: consentAt } : {}) } }),
       cache: 'no-store',
     });
     const createData = await createResponse.json().catch(() => ({}));
@@ -104,13 +106,17 @@ export async function POST(request: NextRequest) {
       const message = String(createData?.msg || createData?.message || createData?.error_description || '').trim();
       const lower = message.toLowerCase();
       if (createResponse.status === 422 || lower.includes('already') || lower.includes('registered') || lower.includes('exists')) return NextResponse.json({ error: 'An account with this email already exists. Please sign in instead.' }, { status: 409 });
-      console.error('[Signup API] Auth user creation failed:', createResponse.status, createData);
+      console.error('[Signup API] Auth user creation failed:', createResponse.status);
       return NextResponse.json({ error: message || 'Unable to create account.' }, { status: createResponse.status || 500 });
     }
 
+    if (verifyEmail) {
+      const sent = await authMailRequest('resend', { type: 'signup', email }).catch(() => null);
+      return NextResponse.json({ requiresConfirmation: true, sent: Boolean(sent?.ok) });
+    }
     const tokenSession = await createSession(email, password);
     if (!tokenSession.response.ok || !tokenSession.data?.access_token || !tokenSession.data?.user?.id) {
-      console.error('[Signup API] User created but session creation failed:', tokenSession.response.status, tokenSession.data);
+      console.error('[Signup API] User created but session creation failed:', tokenSession.response.status);
       return NextResponse.json({ error: 'Account was created, but automatic sign-in failed. Please sign in normally.' }, { status: 500 });
     }
 

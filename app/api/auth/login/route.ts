@@ -68,6 +68,8 @@ export async function POST(request: NextRequest) {
     const authData = await authResponse.json().catch(() => ({}));
 
     if (!authResponse.ok || !authData?.access_token || !authData?.user?.id) {
+      if (authResponse.status === 429) return NextResponse.json({ error: 'Too many attempts. Please wait before signing in again.' }, { status: 429 });
+      if (authResponse.status >= 500) return NextResponse.json({ error: 'Sign-in is temporarily unavailable. Please try again later.' }, { status: 503 });
       const message = String(authData?.error_description || authData?.message || authData?.msg || '').trim();
       const lower = message.toLowerCase();
       if (lower.includes('email not confirmed') || lower.includes('confirm your email')) {

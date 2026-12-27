@@ -214,11 +214,11 @@ export function AnswerReview({ rows, mode, confidence }: { rows: ReviewRow[]; mo
               <div key={c.wager} className="rounded-xl bg-card p-3">
                 <p className="text-xs font-semibold text-muted-foreground">Bet {c.wager}×</p>
                 <p className="text-xl font-black tabular-nums">{c.answered ? `${Math.round((c.correct / c.answered) * 100)}%` : '—'}</p>
-                <p className="text-[11px] text-muted-foreground">{c.correct}/{c.answered} right</p>
+                <p className="text-[11px] text-muted-foreground">{c.answered ? `${c.correct}/${c.answered} right` : 'No answers yet'}</p>
               </div>
             ))}
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Good learners are right most often when they bet 3×. If your 3× bets were often wrong, review those topics.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Compare your accuracy at each level. Revisit any question you felt certain about but missed.</p>
         </div>
       )}
       <h2 className="text-lg font-black">Review your answers</h2>
