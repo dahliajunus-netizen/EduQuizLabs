@@ -35,12 +35,15 @@ export async function GET(request: NextRequest) {
     }
 
     const courseFilter = courseIds.map((x) => `"${x.replace(/"/g, '\\"')}"`).join(',');
-    const [assignmentsData, courseTestsData] = await Promise.all([
+    const [assignmentsData, courseTestsData, testSubmissionsData] = await Promise.all([
       supabaseDb(
         `course_assignments?course_id=in.(${courseFilter})&select=id,course_id,name,description,created_at,due_date&order=due_date.asc.nullslast`,
       ),
       supabaseDb(
         `tests?course_id=in.(${courseFilter})&published=eq.true&select=id,course_id,title,created_at&order=created_at.asc`,
+      ),
+      supabaseDb(
+        `test_submissions?student_id=eq.${q(user.id)}&select=id,test_id,student_id,score,submitted_at&order=submitted_at.desc`,
       ),
     ]);
 
@@ -48,35 +51,28 @@ export async function GET(request: NextRequest) {
     const courseTests = Array.isArray(courseTestsData) ? courseTestsData : [];
 
     const assignmentIds = [...new Set(assignments.map((x: any) => String(x.id || '').trim()).filter(Boolean))];
-    let submissions: any[] = [];
-    if (assignmentIds.length) {
-      const assignmentFilter = assignmentIds.map((x) => `"${x.replace(/"/g, '\\"')}"`).join(',');
-      const submissionsData = await supabaseDb(
-        `assignment_submissions?assignment_id=in.(${assignmentFilter})&student_id=eq.${q(user.id)}&select=id,assignment_id,student_id,grade,created_at&order=created_at.desc`,
-      );
-      submissions = Array.isArray(submissionsData) ? submissionsData : [];
-    }
-
-    const testSubmissionsData = await supabaseDb(
-      `test_submissions?student_id=eq.${q(user.id)}&select=id,test_id,student_id,score,submitted_at&order=submitted_at.desc`,
-    );
     const allTestSubmissions = Array.isArray(testSubmissionsData) ? testSubmissionsData : [];
-
     const latestByTest = new Map<string, any>();
     for (const submission of allTestSubmissions) {
       const testId = String(submission.test_id || '').trim();
       if (testId && !latestByTest.has(testId)) latestByTest.set(testId, submission);
     }
+    // Published tests above already contain all the fields shown on the dashboard.
+    const published = new Set(courseTests.map((test: any) => String(test.id)));
+    const submittedTestIds = [...latestByTest.keys()].filter(id => !published.has(id));
 
-    const submittedTestIds = [...latestByTest.keys()];
-    let submittedTests: any[] = [];
-    if (submittedTestIds.length) {
-      const submittedTestFilter = submittedTestIds.map((x) => `"${x.replace(/"/g, '\\"')}"`).join(',');
-      const submittedTestsData = await supabaseDb(
+    const assignmentFilter = assignmentIds.map((x) => `"${x.replace(/"/g, '\\"')}"`).join(',');
+    const submittedTestFilter = submittedTestIds.map((x) => `"${x.replace(/"/g, '\\"')}"`).join(',');
+    const [submissionsData, submittedTestsData] = await Promise.all([
+      assignmentIds.length ? supabaseDb(
+        `assignment_submissions?assignment_id=in.(${assignmentFilter})&student_id=eq.${q(user.id)}&select=id,assignment_id,student_id,grade,created_at&order=created_at.desc`,
+      ) : [],
+      submittedTestIds.length ? supabaseDb(
         `tests?id=in.(${submittedTestFilter})&select=id,course_id,title,created_at`,
-      );
-      submittedTests = Array.isArray(submittedTestsData) ? submittedTestsData : [];
-    }
+      ) : [],
+    ]);
+    const submissions = Array.isArray(submissionsData) ? submissionsData : [];
+    const submittedTests = Array.isArray(submittedTestsData) ? submittedTestsData : [];
 
     const testsById = new Map<string, any>();
     for (const test of courseTests) testsById.set(String(test.id), test);

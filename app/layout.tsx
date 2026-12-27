@@ -19,6 +19,7 @@ const instrumentSerif = Instrument_Serif({
   weight: '400',
   style: ['normal', 'italic'],
   variable: '--font-instrument-serif',
+  preload: false,
   display: 'swap',
 })
 

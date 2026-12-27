@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireTeacher } from '@/lib/server/auth';
-import { supabaseDb } from '@/lib/server/supabase';
+import { classData } from '@/lib/server/class-data';
+import { classRows, supabaseDb } from '@/lib/server/supabase';
 
 function q(value: string) {
   return encodeURIComponent(value);
@@ -140,83 +141,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       `class_courses?class_code=eq.${q(code)}&select=*&order=created_at.asc,id.asc`,
     ) as any[];
 
-    const materials: Record<string, any[]> = {};
-    const assignments: Record<string, any[]> = {};
-    const submissions: Record<string, any[]> = {};
-    const tests: Record<string, any[]> = {};
-    const questions: Record<string, any[]> = {};
-    const attempts: Record<string, any[]> = {};
-    const testSubmissions: Record<string, any[]> = {};
-
-    await Promise.all((Array.isArray(courses) ? courses : []).map(async (course) => {
-      if (!course?.id) return;
-      const courseId = String(course.id);
-
-      const [courseMaterials, courseAssignments, courseTests] = await Promise.all([
-        supabaseDb(`course_materials?course_id=eq.${q(courseId)}&select=*`).catch(() => []),
-        supabaseDb(`course_assignments?course_id=eq.${q(courseId)}&select=*&order=created_at.asc`).catch(() => []),
-        supabaseDb(`tests?course_id=eq.${q(courseId)}&select=*&order=created_at.asc`).catch(() => []),
-      ]);
-
-      materials[courseId] = Array.isArray(courseMaterials) ? courseMaterials : [];
-      assignments[courseId] = Array.isArray(courseAssignments) ? courseAssignments : [];
-      tests[courseId] = Array.isArray(courseTests) ? courseTests : [];
-
-      await Promise.all([
-        ...assignments[courseId].filter((assignment: any) => assignment?.id).map(async (assignment: any) => {
-          const id = String(assignment.id);
-          submissions[id] = await supabaseDb(
-            `assignment_submissions?assignment_id=eq.${q(id)}&select=*`,
-          ).catch(() => []);
-        }),
-        ...tests[courseId].filter((test: any) => test?.id).map(async (test: any) => {
-          const id = String(test.id);
-          const [testQuestions, testAttempts, testSubmissionRows] = await Promise.all([
-            supabaseDb(`test_questions?test_id=eq.${q(id)}&select=*&order=question_order.asc`).catch(() => []),
-            supabaseDb(`test_attempts?test_id=eq.${q(id)}&select=*`).catch(() => []),
-            supabaseDb(`test_submissions?test_id=eq.${q(id)}&select=*`).catch(() => []),
-          ]);
-          questions[id] = Array.isArray(testQuestions) ? testQuestions : [];
-          attempts[id] = Array.isArray(testAttempts) ? testAttempts : [];
-          testSubmissions[id] = Array.isArray(testSubmissionRows) ? testSubmissionRows : [];
-        }),
-      ]);
-    }));
-    const students = await supabaseDb(
-      `student_classes?code=eq.${q(code)}&select=student_id`,
-    ).catch(() => []) as any[];
-    const ids = Array.from(new Set(
-      (Array.isArray(students) ? students : [])
-        .map(row => String(row?.student_id || '').trim())
-        .filter(Boolean),
-    ));
-
-    let participants: any[] = [];
-    if (ids.length) {
-      const users = await supabaseDb(
-        `users?id=in.(${ids.map(q).join(',')})&select=id,full_name,avatar_url`,
-      ).catch(() => []) as any[];
-      const byId = new Map((Array.isArray(users) ? users : []).map(row => [String(row.id), row]));
-      participants = ids.map(studentId => {
-        const profile = byId.get(studentId);
-        return {
-          student_id: studentId,
-          full_name: profile?.full_name ?? null,
-          avatar_url: profile?.avatar_url ?? null,
-        };
-      });
-    }
+    const courseIds = (Array.isArray(courses) ? courses : []).filter(c => c?.id).map(c => String(c.id));
+    const [data, participants] = await Promise.all([
+      classData(classRows, courseIds, { role: 'teacher' }),
+      classParticipants(code),
+    ]);
 
     return NextResponse.json({
       class: classRow,
       courses: Array.isArray(courses) ? courses : [],
-      materials,
-      assignments,
-      submissions,
-      tests,
-      questions,
-      attempts,
-      testSubmissions,
+      ...data,
       participants,
     });
   } catch (error) {
@@ -225,3 +159,30 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
+async function classParticipants(code: string) {
+  const students = await supabaseDb(
+    `student_classes?code=eq.${q(code)}&select=student_id`,
+  ).catch(() => []) as any[];
+  const ids = Array.from(new Set(
+    (Array.isArray(students) ? students : [])
+      .map(row => String(row?.student_id || '').trim())
+      .filter(Boolean),
+  ));
+
+  let participants: any[] = [];
+  if (ids.length) {
+    const users = await supabaseDb(
+      `users?id=in.(${ids.map(q).join(',')})&select=id,full_name,avatar_url`,
+    ).catch(() => []) as any[];
+    const byId = new Map((Array.isArray(users) ? users : []).map(row => [String(row.id), row]));
+    participants = ids.map(studentId => {
+      const profile = byId.get(studentId);
+      return {
+        student_id: studentId,
+        full_name: profile?.full_name ?? null,
+        avatar_url: profile?.avatar_url ?? null,
+      };
+    });
+  }
+  return participants;
+}

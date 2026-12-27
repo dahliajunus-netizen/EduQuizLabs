@@ -24,49 +24,35 @@ export async function GET(request: NextRequest) {
     const quiz = Array.isArray(quizzes) ? quizzes[0] : null;
     if (!quiz?.id || quiz.status === 'draft') return NextResponse.json({ error: 'Game not found.' }, { status: 404 });
 
-    const allQuestions = await supabaseDb(
-      `live_quiz_questions?quiz_id=eq.${q(quiz.id)}&select=id,question_order,question,option_a,option_b,option_c,option_d,time_limit_seconds&order=question_order.asc,id.asc`,
-    );
+    const [allQuestions, player] = await Promise.all([
+      supabaseDb(
+        `live_quiz_questions?quiz_id=eq.${q(quiz.id)}&select=id,question_order,question,option_a,option_b,option_c,option_d,time_limit_seconds&order=question_order.asc,id.asc`,
+      ),
+      findPlayer(request, quiz.id),
+    ]);
     const questionRows = Array.isArray(allQuestions) ? allQuestions : [];
     const current = Number.isInteger(Number(quiz.current_question)) ? Number(quiz.current_question) : -1;
     const questions = quiz.status === 'lobby' ? [] : questionRows.slice(0, Math.max(0, current + 1));
 
-    const user = await authenticatedUser(request).catch(() => null);
-    const guestPlayerId = playerIdFromCookie(request, String(quiz.id));
-    let player: any = null;
-    if (user?.id) {
-      const rows = await supabaseDb(`live_quiz_players?quiz_id=eq.${q(quiz.id)}&student_id=eq.${q(String(user.id))}&select=${PLAYER_FIELDS}&limit=1`);
-      player = Array.isArray(rows) ? rows[0] || null : null;
-    }
-    if (!player && guestPlayerId) {
-      const rows = await supabaseDb(`live_quiz_players?id=eq.${q(guestPlayerId)}&quiz_id=eq.${q(quiz.id)}&select=${PLAYER_FIELDS}&limit=1`);
-      player = Array.isArray(rows) ? rows[0] || null : null;
-    }
-
-    let myAnswer: any = null;
     const currentQuestion = questions[current];
-    if (player && currentQuestion && ['results', 'intermission'].includes(String(quiz.status))) {
-      const rows = await supabaseDb(
-        `live_quiz_answers?quiz_id=eq.${q(quiz.id)}&question_id=eq.${q(String(currentQuestion.id))}&player_id=eq.${q(String(player.id))}&select=answer,correct,response_time_ms,points_earned,wager&limit=1`,
-      );
-      myAnswer = Array.isArray(rows) ? rows[0] || null : null;
-    }
-    // After a question closes, show why the answer is right (if the teacher wrote it).
-    let explanation: string | null = null;
-    let correctAnswer: string | null = null;
-    if (currentQuestion && ['results', 'intermission'].includes(String(quiz.status))) {
-      const rows = await supabaseDb(`live_quiz_questions?id=eq.${q(String(currentQuestion.id))}&select=explanation,correct_answer&limit=1`);
-      const row = Array.isArray(rows) ? rows[0] : null;
-      explanation = row?.explanation || null;
-      correctAnswer = row?.correct_answer || null;
-    }
+    const showResults = ['results', 'intermission'].includes(String(quiz.status));
+    const showStandings = showResults || quiz.status === 'finished';
+    // These reads are independent once we know the player and the current question.
+    const [answers, explanations, standings] = await Promise.all([
+      player && currentQuestion && showResults
+        ? supabaseDb(`live_quiz_answers?quiz_id=eq.${q(quiz.id)}&question_id=eq.${q(String(currentQuestion.id))}&player_id=eq.${q(String(player.id))}&select=answer,correct,response_time_ms,points_earned,wager&limit=1`)
+        : [],
+      currentQuestion && showResults
+        ? supabaseDb(`live_quiz_questions?id=eq.${q(String(currentQuestion.id))}&select=explanation,correct_answer&limit=1`)
+        : [],
+      showStandings ? supabaseDb(`live_quiz_players?quiz_id=eq.${q(quiz.id)}&select=${PLAYER_FIELDS}`) : [],
+    ]);
+    const myAnswer = Array.isArray(answers) ? answers[0] || null : null;
+    const details = Array.isArray(explanations) ? explanations[0] : null;
+    const explanation = details?.explanation || null;
+    const correctAnswer = details?.correct_answer || null;
+    const ranking = showStandings ? rankPlayers(String(quiz.game_mode || 'classic'), Array.isArray(standings) ? standings : []) : [];
 
-    // Standings between questions and at the end (teams and the climb need everyone's score).
-    let ranking: any[] = [];
-    if (['results', 'intermission', 'finished'].includes(String(quiz.status))) {
-      const rows = await supabaseDb(`live_quiz_players?quiz_id=eq.${q(quiz.id)}&select=${PLAYER_FIELDS}`);
-      ranking = rankPlayers(String(quiz.game_mode || 'classic'), Array.isArray(rows) ? rows : []);
-    }
     // At the end, each player reviews their own answers with the right ones and explanations.
     let review: any[] = [];
     let confidence: ReturnType<typeof calibration> | null = null;
@@ -88,4 +74,19 @@ export async function GET(request: NextRequest) {
     console.error('[Student Live Quiz State API] GET failed:', error);
     return NextResponse.json({ error: 'Could not load quiz.' }, { status: 500 });
   }
+}
+
+async function findPlayer(request: NextRequest, quizId: string) {
+  const user = await authenticatedUser(request).catch(() => null);
+  const guestPlayerId = playerIdFromCookie(request, String(quizId));
+  let player: any = null;
+  if (user?.id) {
+    const rows = await supabaseDb(`live_quiz_players?quiz_id=eq.${q(quizId)}&student_id=eq.${q(String(user.id))}&select=${PLAYER_FIELDS}&limit=1`);
+    player = Array.isArray(rows) ? rows[0] || null : null;
+  }
+  if (!player && guestPlayerId) {
+    const rows = await supabaseDb(`live_quiz_players?id=eq.${q(guestPlayerId)}&quiz_id=eq.${q(quizId)}&select=${PLAYER_FIELDS}&limit=1`);
+    player = Array.isArray(rows) ? rows[0] || null : null;
+  }
+  return player;
 }

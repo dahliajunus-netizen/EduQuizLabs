@@ -18,12 +18,14 @@ export async function GET(request: NextRequest) {
     if (!codes.length) return NextResponse.json({ tests: [], submissions: [] });
 
     const filter = codes.map(code => `"${code.replace(/"/g, '\\"')}"`).join(',');
-    const tests = await supabaseDb(
-      `tests?published=eq.true&class_code=in.(${filter})&select=id,class_code,title,description,published,created_at,due_date,time_limit_minutes,max_attempts,allow_review&order=created_at.desc`
-    );
-    const submissions = await supabaseDb(
-      `test_submissions?student_id=eq.${encodeURIComponent(user.id)}&select=id,test_id,student_id,score&order=submitted_at.desc.nullslast,id.desc`
-    );
+    const [tests, submissions] = await Promise.all([
+      supabaseDb(
+        `tests?published=eq.true&class_code=in.(${filter})&select=id,class_code,title,description,published,created_at,due_date,time_limit_minutes,max_attempts,allow_review&order=created_at.desc`
+      ),
+      supabaseDb(
+        `test_submissions?student_id=eq.${encodeURIComponent(user.id)}&select=id,test_id,student_id,score&order=submitted_at.desc.nullslast,id.desc`
+      ),
+    ]);
 
     return NextResponse.json({
       tests: Array.isArray(tests) ? tests : [],
