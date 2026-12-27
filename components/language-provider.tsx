@@ -71,7 +71,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Error loading language preference:', error)
     }
-    loadGoogleTranslate()
   }, [])
 
   useEffect(() => {
@@ -80,6 +79,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.setAttribute('translate', 'yes')
     document.body.setAttribute('translate', 'yes')
     setGoogleTranslateCookie(language)
+    if (language !== 'en') loadGoogleTranslate()
   }, [language])
 
   const setLanguage = (newLanguage: Language) => {

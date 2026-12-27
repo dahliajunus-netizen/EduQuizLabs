@@ -45,7 +45,7 @@ export async function authenticatedUser(request: NextRequest) {
   return null;
 }
 
-export async function supabaseDb(path: string, init: RequestInit = {}) {
+async function databaseRequest(path: string, init: RequestInit) {
   if (!supabaseUrl || !serviceKey) throw new Error('Server database configuration is missing.');
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     ...init,
@@ -60,7 +60,20 @@ export async function supabaseDb(path: string, init: RequestInit = {}) {
   let data: any = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!response.ok) throw new Error(text || `Supabase request failed (${response.status}).`);
+  return { data, range: response.headers.get('content-range') };
+}
+
+export async function supabaseDb(path: string, init: RequestInit = {}) {
+  const { data } = await databaseRequest(path, init);
   return data;
+}
+
+// Exact counts let batched class reads detect project-specific PostgREST row caps.
+export async function classRows(path: string) {
+  const { data, range } = await databaseRequest(path, { headers: { Prefer: 'count=exact' } });
+  const rows = Array.isArray(data) ? data : [];
+  const count = range?.match(/\/(\d+)$/)?.[1];
+  return { rows, total: count === undefined ? null : Number(count) };
 }
 
 export async function supabaseRpc(name: string, args: Record<string, unknown>) {

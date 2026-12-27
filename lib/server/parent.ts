@@ -56,10 +56,13 @@ const inList = (values: string[]) => values.map((x) => `"${x.replace(/"/g, '\\"'
 
 /** Read-only overview of one student for a linked parent. */
 export async function childOverview(studentId: string) {
-  const [profiles, classesData, testSubsData] = await Promise.all([
+  const [profiles, classesData, testSubsData, assignmentSubs] = await Promise.all([
     supabaseDb(`users?id=eq.${q(studentId)}&select=id,full_name,avatar_url&limit=1`),
     supabaseDb(`student_classes?student_id=eq.${q(studentId)}&select=code,class_name,school`),
     supabaseDb(`test_submissions?student_id=eq.${q(studentId)}&select=id,test_id,score,submitted_at&order=submitted_at.desc`),
+    supabaseDb(
+      `assignment_submissions?student_id=eq.${q(studentId)}&grade=not.is.null&select=id,assignment_id,grade,created_at&order=created_at.desc`,
+    ).catch(() => []),
   ]);
   const profile = Array.isArray(profiles) ? profiles[0] : null;
   const classes = Array.isArray(classesData) ? classesData : [];
@@ -69,22 +72,16 @@ export async function childOverview(studentId: string) {
   const latestByTest = new Map<string, any>();
   for (const s of testSubs) if (s.test_id && !latestByTest.has(String(s.test_id))) latestByTest.set(String(s.test_id), s);
   const testIds = [...latestByTest.keys()];
-  const tests = testIds.length
-    ? await supabaseDb(`tests?id=in.(${inList(testIds)})&select=id,title,class_code`)
-    : [];
-  const testById = new Map<string, any>((Array.isArray(tests) ? tests : []).map((t: any) => [String(t.id), t]));
-
-  const assignmentSubs = await supabaseDb(
-    `assignment_submissions?student_id=eq.${q(studentId)}&grade=not.is.null&select=id,assignment_id,grade,created_at&order=created_at.desc`,
-  ).catch(() => []);
   const latestByAssignment = new Map<string, any>();
   for (const s of Array.isArray(assignmentSubs) ? assignmentSubs : []) {
     if (s.assignment_id && !latestByAssignment.has(String(s.assignment_id))) latestByAssignment.set(String(s.assignment_id), s);
   }
   const assignmentIds = [...latestByAssignment.keys()];
-  const assignments = assignmentIds.length
-    ? await supabaseDb(`course_assignments?id=in.(${inList(assignmentIds)})&select=id,name,course_id`)
-    : [];
+  const [tests, assignments] = await Promise.all([
+    testIds.length ? supabaseDb(`tests?id=in.(${inList(testIds)})&select=id,title,class_code`) : [],
+    assignmentIds.length ? supabaseDb(`course_assignments?id=in.(${inList(assignmentIds)})&select=id,name,course_id`) : [],
+  ]);
+  const testById = new Map<string, any>((Array.isArray(tests) ? tests : []).map((t: any) => [String(t.id), t]));
   const assignmentList = Array.isArray(assignments) ? assignments : [];
   const assignmentName = new Map<string, string>(assignmentList.map((a: any) => [String(a.id), String(a.name || 'Assignment')]));
   const courseIds = [...new Set(assignmentList.map((a: any) => String(a.course_id || '')).filter(Boolean))];
