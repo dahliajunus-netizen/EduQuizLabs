@@ -104,7 +104,14 @@ export function ArenaRound(props: Props) {
   const score = showing ? player.score : start.score;
   const rank = ranking.findIndex((p) => p.id === player.id);
   const delta = earned ?? (result === null ? player.score - start.score : 0);
-  const shielded = !climbing && result === false && wager > 1 && shieldReady(streak);
+  // A reloaded player already has the new score and streak. Keep those
+  // hidden until results, including the shield hint and mountain marker.
+  const waitingAfterReload = restored && locked && !showing;
+  const shielded =
+    !climbing &&
+    result === false &&
+    wager > 1 &&
+    (restored ? earned === 0 && player.score > 0 : shieldReady(streak));
   const effect = climbing
     ? result === true && player.score >= goal
       ? 'Summit reached!'
@@ -175,7 +182,7 @@ export function ArenaRound(props: Props) {
             <WifiOff size={16} /> Reconnecting…
           </p>
         )}
-        {climbing ? (
+        {waitingAfterReload ? null : climbing ? (
           <div className={styles.scenery}>
             <MountainMap goal={goal} score={score} />
             <div>
@@ -281,7 +288,7 @@ export function ArenaRound(props: Props) {
                 </p>
               </div>
             )}
-            {!climbing && (
+            {!climbing && !waitingAfterReload && (
               <div className={styles.prompt}>
                 <strong>
                   {locked
