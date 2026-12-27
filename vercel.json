@@ -1,3 +1,7 @@
 {
-  "installCommand": "pnpm install --no-frozen-lockfile"
+  "installCommand": "pnpm install --no-frozen-lockfile",
+  "functions": {
+    "app/api/student/live-quiz/**/route.ts": { "regions": ["hnd1"] },
+    "app/api/teacher/live-quiz/**/route.ts": { "regions": ["hnd1"] }
+  }
 }
