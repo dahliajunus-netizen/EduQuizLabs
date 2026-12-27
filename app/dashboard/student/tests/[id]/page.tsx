@@ -10,7 +10,7 @@ import {
   Clock3,
   Loader2,
   Lock,
-  Menu,
+  ArrowRight,
   Save,
   ShieldAlert,
   ShieldCheck,
@@ -21,7 +21,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Navbar } from '@/components/Navbar';
 
+import { displayDeadline } from '@/lib/quiz/deadline';
+
 type Test = {
+  due_date?: string | null;
   id: string;
   title: string;
   description?: string | null;
@@ -401,6 +404,7 @@ export default function TakeTestPage() {
   };
 
   const setAnswer = (qid: string, value: string) => {
+    setConfirm(false);
     const next = { ...answersRef.current, [qid]: value };
     answersRef.current = next;
     setAnswers(next);
@@ -410,11 +414,18 @@ export default function TakeTestPage() {
   const submit = async () => {
     if (!attempt?.id || submittingRef.current) return;
     if (questions.some((q) => !isAnswered(q, answersRef.current))) {
+      const missing = questions.findIndex(question => !isAnswered(question, answersRef.current));
+      goToQuestion(missing);
       setError('Please answer every question before submitting.');
       return;
     }
     if (!confirm) {
       setConfirm(true);
+      requestAnimationFrame(() => {
+        const panel = document.getElementById('submit-review');
+        panel?.scrollIntoView({ block: 'center' });
+        panel?.focus({ preventScroll: true });
+      });
       return;
     }
     submittingRef.current = true;
@@ -451,6 +462,7 @@ export default function TakeTestPage() {
   };
 
   const goToQuestion = (index: number) => {
+    setConfirm(false);
     const nextIndex = Math.max(0, Math.min(index, questions.length - 1));
     setCurrent(nextIndex);
     if (attempt?.id) localStorage.setItem(`eduquiz:test-position:${attempt.id}`, String(nextIndex));
@@ -496,9 +508,10 @@ export default function TakeTestPage() {
               </div>
               <CardTitle className="mt-4 text-3xl tracking-tight">{test.title}</CardTitle>
               <p className="text-sm leading-6 text-muted-foreground">{test.description || 'Assessment'}</p>
+              {test.due_date && <p className="text-sm font-medium">Due {displayDeadline(test.due_date)}</p>}
             </CardHeader>
             <CardContent className="space-y-5 p-8">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 min-[400px]:grid-cols-2">
                 <div className="rounded-2xl border bg-muted/20 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Questions</p>
                   <p className="mt-1 text-2xl font-black">{questions.length}</p>
@@ -569,7 +582,7 @@ export default function TakeTestPage() {
               </div>
               <div className="rounded-3xl border bg-muted/20 p-6">
                 <p className="text-sm text-muted-foreground">Latest score</p>
-                <p className="mt-2 text-6xl font-black tracking-tight">{Number(submissions[0]?.score || 0).toFixed(2)}%</p>
+                <p className="mt-2 whitespace-nowrap text-[clamp(1.75rem,9vw,3rem)] font-black tracking-tight">{Number(Number(submissions[0]?.score || 0).toFixed(2))}%</p>
               </div>
               <p className="text-sm text-muted-foreground">Attempts used: {submissions.length}/{maxAttempts}</p>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -610,12 +623,12 @@ export default function TakeTestPage() {
   const currentAnswered = isAnswered(q, answers);
 
   return (
-    <div className="min-h-screen bg-muted/20 pb-28">
+    <div className="min-h-screen bg-muted/20 pb-32 lg:pb-10">
       <Navbar />
 
       <main className="mx-auto max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
         <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
-          <Button variant="ghost" onClick={() => router.back()} className="gap-2 px-2 sm:px-3">
+          <Button variant="ghost" aria-label="Leave test" onClick={() => router.back()} className="gap-2 px-2 sm:px-3">
             <ArrowLeft className="size-4" />
             <span className="hidden sm:inline">Leave test</span>
           </Button>
@@ -643,7 +656,7 @@ export default function TakeTestPage() {
             <CardContent className="flex items-start gap-3 py-3 text-sm text-destructive">
               <X className="mt-0.5 size-4 shrink-0" />
               <span className="min-w-0 flex-1">{error}</span>
-              <Button size="icon" variant="ghost" className="-mr-2 -mt-2 shrink-0" onClick={() => setError('')}>
+              <Button aria-label="Dismiss error" size="icon" variant="ghost" className="-mr-2 -mt-2 shrink-0" onClick={() => setError('')}>
                 <X className="size-4" />
               </Button>
             </CardContent>
@@ -821,13 +834,13 @@ export default function TakeTestPage() {
             </Card>
 
             {confirm && (
-              <Card className="mt-4 rounded-2xl border-amber-300 bg-amber-50 shadow-none dark:border-amber-900/60 dark:bg-amber-950/20">
+              <Card id="submit-review" tabIndex={-1} aria-label="Review submission" className="mt-4 rounded-2xl border-amber-300 bg-amber-50 shadow-none dark:border-amber-900/60 dark:bg-amber-950/20">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
                   <div>
                     <p className="font-bold">Ready to submit?</p>
                     <p className="text-sm text-muted-foreground">You answered {answeredCount} of {questions.length} questions.</p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button variant="outline" onClick={() => setConfirm(false)} disabled={busy}>Continue</Button>
                     <Button onClick={() => void submit()} disabled={busy}>{busy ? 'Submitting…' : 'Confirm submit'}</Button>
                   </div>
@@ -835,7 +848,7 @@ export default function TakeTestPage() {
               </Card>
             )}
 
-            <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border bg-background p-3 shadow-sm sm:p-4">
+            <div className="mt-5 hidden items-center justify-between gap-3 rounded-2xl border bg-background lg:flex p-3 shadow-sm sm:p-4">
               <Button variant="outline" className="min-w-24 rounded-xl" onClick={() => goToQuestion(current - 1)} disabled={current === 0 || busy}>
                 Previous
               </Button>
@@ -846,7 +859,7 @@ export default function TakeTestPage() {
               {current < questions.length - 1 ? (
                 <Button className="min-w-24 rounded-xl" onClick={() => goToQuestion(current + 1)} disabled={busy}>Next</Button>
               ) : (
-                <Button className="min-w-24 rounded-xl" onClick={() => void submit()} disabled={busy}>Submit test</Button>
+                <Button className="min-w-24 rounded-xl" onClick={() => void submit()} disabled={busy || confirm}>Submit test</Button>
               )}
             </div>
           </section>
@@ -908,7 +921,7 @@ export default function TakeTestPage() {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 p-3 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
         <div className="mx-auto flex max-w-7xl items-center gap-2">
           <Button variant="outline" size="icon" className="size-11 shrink-0 rounded-xl" onClick={() => goToQuestion(current - 1)} disabled={current === 0 || busy} aria-label="Previous question">
             <ArrowLeft className="size-4" />
@@ -924,10 +937,10 @@ export default function TakeTestPage() {
           </div>
           {current < questions.length - 1 ? (
             <Button size="icon" className="size-11 shrink-0 rounded-xl" onClick={() => goToQuestion(current + 1)} disabled={busy} aria-label="Next question">
-              <Menu className="size-4" />
+              <ArrowRight className="size-5" />
             </Button>
           ) : (
-            <Button className="h-11 shrink-0 rounded-xl px-4" onClick={() => void submit()} disabled={busy}>Submit</Button>
+            <Button className="h-11 shrink-0 rounded-xl px-4" onClick={() => void submit()} disabled={busy || confirm}>Submit</Button>
           )}
         </div>
       </div>

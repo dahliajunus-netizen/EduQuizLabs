@@ -193,7 +193,7 @@ export function CommunityChat() {
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-[60] size-12 rounded-full p-0 shadow-lg hover:-translate-y-0.5 hover:shadow-xl sm:bottom-5 sm:right-5 sm:w-auto sm:px-5"
+        className="fixed bottom-4 right-4 z-30 size-12 rounded-full p-0 shadow-lg hover:-translate-y-0.5 hover:shadow-xl sm:bottom-5 sm:right-5 sm:w-auto sm:px-5"
         aria-label="Open global community chat"
         title="Community chat"
       >

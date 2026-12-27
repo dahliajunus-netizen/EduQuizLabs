@@ -38,6 +38,7 @@ export function isMultipleSelect(type: unknown) {
 }
 
 export function isCorrect(q: QuizQuestion, value: unknown) {
+  if (!normalize(value)) return false;
   const type = questionType(q);
 
   // Complex multiple choice: every correct option and no wrong option.
@@ -82,4 +83,24 @@ export function calculateScore(questions: QuizQuestion[], answers: Record<string
     0,
   );
   return Math.round((correct / questions.length) * 10000) / 100;
+}
+
+/**
+ * Allocate hundredths separately across earned and missed points. For example,
+ * two correct answers out of three display 33.33 + 33.34, matching 66.67.
+ * This is display rounding only. Every question keeps the same weight.
+ */
+export function questionBreakdown(questions: QuizQuestion[], answers: Record<string, unknown>) {
+  const marks = questions.map((q) => isCorrect(q, q.id ? answers[q.id] : undefined));
+  const correct = marks.filter(Boolean).length;
+  const earned = questions.length ? Math.round((correct / questions.length) * 10000) : 0;
+  let right = 0;
+  let wrong = 0;
+  return marks.map((ok) => {
+    const total = ok ? earned : 10000 - earned;
+    const count = ok ? correct : questions.length - correct;
+    const index = ok ? ++right : ++wrong;
+    const points = (Math.floor((index * total) / count) - Math.floor(((index - 1) * total) / count)) / 100;
+    return { ok, points };
+  });
 }

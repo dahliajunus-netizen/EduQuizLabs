@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CreditsDialog } from '@/components/credits-dialog';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -13,17 +14,11 @@ const countryCodes = [
   'AF','AL','DZ','AD','AO','AG','AR','AM','AU','AT','AZ','BS','BH','BD','BB','BY','BE','BZ','BJ','BT','BO','BA','BW','BR','BN','BG','BF','BI','CV','KH','CM','CA','CF','TD','CL','CN','CO','KM','CG','CR','HR','CU','CY','CZ','DK','DJ','DM','DO','EC','EG','SV','GQ','ER','EE','SZ','ET','FJ','FI','FR','GA','GM','GE','DE','GH','GR','GD','GT','GN','GW','GY','HT','HN','HU','IS','IN','ID','IR','IQ','IE','IT','JM','JP','JO','KZ','KE','KI','KP','KR','XK','KW','KG','LA','LV','LB','LS','LR','LY','LI','LT','LU','MG','MW','MY','MV','ML','MT','MH','MR','MU','MX','FM','MD','MC','MN','ME','MA','MZ','MM','NA','NR','NP','NL','NZ','NI','NE','NG','MK','NO','OM','PK','PW','PS','PA','PG','PY','PE','PH','PL','PT','QA','RO','RU','RW','KN','LC','VC','WS','SM','ST','SA','SN','RS','SC','SL','SG','SK','SI','SB','SO','ZA','SS','ES','LK','SD','SR','SE','CH','SY','TW','TJ','TZ','TH','TL','TG','TO','TT','TN','TR','TM','TV','UG','UA','AE','GB','US','UY','UZ','VU','VA','VE','VN','YE','ZM','ZW'
 ];
 
-const creditsList = [
-  'Aidan Rayka Dewabrata - SMP Labschool Cibubur',
-  'Atha Badzikh Dodi Elang Permana - SMP Labschool Cibubur',
-  'Bagas Almer Dzaky - SMP Labschool Cibubur',
-  'Bilal Abrizam - SMP Labschool Cibubur',
-  'Maher Akbar Alvarez - SMP Labschool Cibubur',
-  'Raga Natha Aditya - SMP Labschool Cibubur',
-];
+
 
 export default function SignUpPage() {
   const router = useRouter();
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [ageError, setAgeError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -168,6 +163,12 @@ export default function SignUpPage() {
     try {
       const response = await fetch('/api/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ full_name: fullName, email: normalizedEmail, age, birthday: `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`, country: selectedCountry, role, password, guardian_consent: guardianConsent, guardian_email: guardianEmail.trim().toLowerCase(), privacy_consent: privacyConsent }), cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
+      if (response.ok && data?.requiresConfirmation) {
+        setPassword(''); setConfirmPassword('');
+        setConfirmation(data.sent ? 'Check your email for a confirmation code.' : 'Account created. Request a new confirmation code in Account help.');
+        setLoading(false);
+        return;
+      }
       if (!response.ok || !data?.user?.id || !data?.access_token) throw new Error(String(data?.error || 'Unable to create account.'));
       localStorage.setItem('supabase_access_token', data.access_token);
       localStorage.setItem('current_user', JSON.stringify({ id: data.user.id, fullName, email: normalizedEmail, role, accessToken: data.access_token }));
@@ -179,11 +180,19 @@ export default function SignUpPage() {
     }
   }
 
+  if (confirmation) return (
+    <main className="mx-auto max-w-md space-y-5 px-6 py-16">
+      <h1 className="text-2xl font-bold">Confirm your email</h1>
+      <p role="status">{confirmation}</p>
+      <Link className="font-medium text-primary underline" href="/account-help?confirm=1">Confirm email or request a new code</Link>
+    </main>
+  );
+
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center justify-center bg-background p-6">
       {/* In the page flow on phones so it can't overlap the heading; pinned to the corner from sm up. */}
       <div className="flex w-full max-w-md items-center justify-end gap-3 sm:absolute sm:right-6 sm:top-6 sm:w-auto sm:max-w-none">
-        <Button type="button" variant="outline" size="sm" onClick={() => setIsCreditsOpen(true)} className="h-9 gap-1.5"><Award size={15} /> Credits</Button>
+        <Button type="button" variant="outline" size="sm" id="open-credits" aria-haspopup="dialog" onClick={() => setIsCreditsOpen(true)} className="h-9 gap-1.5"><Award size={15} /> Credits</Button>
         <ThemeToggle />
       </div>
 
@@ -275,13 +284,20 @@ export default function SignUpPage() {
             <Label htmlFor="role">Role <span className="text-red-500">*</span></Label>
             {/* Styled like the Country picker above instead of the browser's native control. */}
             <div className="relative">
-              <select id="role" name="role" value={role} onChange={handleRoleChange} className="h-11 w-full appearance-none rounded-md border border-input bg-card px-3 pr-9 text-sm text-foreground shadow-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&>option]:bg-card">
+              <select id="role" aria-describedby="role-description" name="role" value={role} onChange={handleRoleChange} className="h-11 w-full appearance-none rounded-md border border-input bg-card px-3 pr-9 text-sm text-foreground shadow-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&>option]:bg-card">
                 <option value="student">Student</option>
                 <option value="teacher">Teacher</option>
                 <option value="parent">Parent</option>
               </select>
               <ChevronDown size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             </div>
+            <p id="role-description" className="text-xs text-muted-foreground">
+              {role === 'teacher'
+                ? 'Create classes and quizzes, grade work and see results for your classes.'
+                : role === 'parent'
+                  ? 'Use your child’s code to view their classes and scores. You can unlink them from your dashboard.'
+                  : 'Join classes, take tests and view your scores. Manage parent access in Settings.'}
+            </p>
           </div>
 
           {role === 'student' && (() => { const a = calculateExactAge(day, month, year); return a !== null && a < 18; })() && (
@@ -311,20 +327,7 @@ export default function SignUpPage() {
         <p className="text-center text-sm text-muted-foreground">Already have an account? <Link href="/" className="font-medium text-primary underline-offset-4 hover:underline">Sign in</Link></p>
       </div>
 
-      {isCreditsOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md space-y-4 rounded-xl border border-border bg-card p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="flex items-center gap-2 text-lg font-bold"><Award size={20} className="text-primary" /> Project Credits</h3>
-              <button type="button" onClick={() => setIsCreditsOpen(false)} className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><X size={16} /></button>
-            </div>
-            <div className="max-h-[60vh] space-y-3 overflow-y-auto py-2">
-              <p className="text-xs text-muted-foreground">Developed by the following contributors:</p>
-              <ul className="space-y-2">{creditsList.map((credit) => <li key={credit} className="rounded-lg border border-border/50 bg-accent/30 p-2.5 text-sm font-medium">{credit}</li>)}</ul>
-            </div>
-          </div>
-        </div>
-      )}
+      {isCreditsOpen && <CreditsDialog onDismiss={() => setIsCreditsOpen(false)} />}
     </div>
   );
 }

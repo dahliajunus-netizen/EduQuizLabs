@@ -52,7 +52,7 @@ export function ParentLinkCard() {
         <Users className="size-5 text-primary" />
         <div>
           <h2 className="font-bold">Parent access</h2>
-          <p className="text-xs text-muted-foreground">Give this code to your parent. After they enter it, they can see your classes and scores. They cannot change anything.</p>
+          <p className="text-xs text-muted-foreground">Share this 8-character code privately with your parent. They can view your classes and scores. Select Remove to end access, then New code to prevent the old code from being used again.</p>
         </div>
       </div>
       {loading ? (

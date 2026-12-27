@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authenticatedUser, serverConfigOk, supabaseDb, supabaseRpc } from '@/lib/server/supabase';
 import { hashAssessmentPassword, verifyAssessmentPassword } from '@/lib/server/password';
-import { isMultipleSelect, normalizeLetterSet } from '@/lib/quiz/scoring';
+import { calculateScore } from '@/lib/quiz/scoring';
 
 /** CBT: this many warnings are shown; the next violation submits the attempt. */
 const CBT_MAX_WARNINGS = 2;
@@ -33,7 +33,7 @@ function getImageUrl(question: any): string | null {
 }
 function safeQuestions(rows: any[]) {
   return rows.map(q => {
-    const type = String(q.question_type || 'multiple_choice').toLowerCase().replace(/-/g, '_').replace(/s+/g, '_');
+    const type = String(q.question_type || 'multiple_choice').toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_');
     const image_url = getImageUrl(q);
     if (type === 'matching' || type === 'match') {
       let pairs: any[] = [];
@@ -41,10 +41,10 @@ function safeQuestions(rows: any[]) {
       const lefts = pairs.map(pair => String(pair?.left || '').trim()).filter(Boolean);
       const rights = Array.from(new Set(pairs.map(pair => String(pair?.right || '').trim()).filter(Boolean)));
       return { id:q.id, test_id:q.test_id, question_order:q.question_order, question:q.question, question_type:q.question_type,
-        option_a:JSON.stringify(lefts.map(left => ({left}))), option_b:JSON.stringify(rights), option_c:null, option_d:null, image_url };
+        option_a:JSON.stringify(lefts.map(left => ({left}))), option_b:JSON.stringify(rights.sort()), option_c:null, option_d:null, image_url };
     }
     return { id:q.id, test_id:q.test_id, question_order:q.question_order, question:q.question, question_type:q.question_type,
-      option_a:q.option_a, option_b:q.option_b, option_c:q.option_c, option_d:q.option_d, image_url };
+      option_a:type.startsWith('fill_') ? null : q.option_a, option_b:q.option_b, option_c:q.option_c, option_d:q.option_d, image_url };
   });
 }
 const normalizedAnswerPayload = (value: unknown) => {
@@ -70,7 +70,7 @@ async function getQuestions(id: string) {
   return supabaseDb(`test_questions?test_id=eq.${encodeURIComponent(id)}&select=id,test_id,question_order,question,question_type,option_a,option_b,option_c,option_d,correct_answer,answer_data,image_url&order=question_order.asc,id.asc`);
 }
 async function getSubmissions(id: string, userId: string) {
-  return supabaseDb(`test_submissions?test_id=eq.${encodeURIComponent(id)}&student_id=eq.${encodeURIComponent(userId)}&select=id,test_id,student_id,answers,score&order=id.desc`);
+  return supabaseDb(`test_submissions?test_id=eq.${encodeURIComponent(id)}&student_id=eq.${encodeURIComponent(userId)}&select=id,test_id,student_id,answers,score&order=submitted_at.desc.nullslast,id.desc`);
 }
 async function getAttempt(id: string, userId: string) {
   const rows = await supabaseDb(`test_attempts?test_id=eq.${encodeURIComponent(id)}&student_id=eq.${encodeURIComponent(userId)}&status=eq.in_progress&select=id,test_id,student_id,status,answers,started_at,updated_at,cbt_violations,cbt_last_violation_at&order=started_at.desc&limit=1`);
@@ -81,32 +81,10 @@ function expired(attempt:any,test:any) {
 }
 function dueDatePassed(test:any) { return Boolean(test?.due_date && Date.now() >= new Date(test.due_date).getTime()); }
 async function createAttempt(id:string,userId:string) { return supabaseRpc('start_test_attempt',{p_test_id:id,p_student_id:userId}); }
-function normalized(value:unknown) { return String(value ?? '').trim().replace(/\s+/g,' ').toLowerCase(); }
-function isCorrect(q:any,value:unknown) {
-  const type=String(q.question_type||'multiple_choice').toLowerCase().replace(/-/g,'_').replace(/\s+/g,'_');
-  if(isMultipleSelect(type)) { const correct=normalizeLetterSet(q.correct_answer); return Boolean(correct)&&normalizeLetterSet(value)===correct; }
-  if(type==='fill_blank'||type==='fill_in_blank') {
-    const accepted=String(q.option_a||q.correct_answer||'').split(/\s*(?:\|\||;|,)\s*/).map(normalized).filter(Boolean);
-    return accepted.includes(normalized(value));
-  }
-  if(type==='matching'||type==='match') {
-    try {
-      const submitted=JSON.parse(String(value||'{}')); const pairs=JSON.parse(String(q.option_a||'[]'));
-      return Array.isArray(pairs)&&pairs.length>0&&pairs.every((pair:any)=>normalized(submitted?.[pair.left])===normalized(pair.right));
-    } catch { return false; }
-  }
-  const submitted=normalized(value),correct=normalized(q.correct_answer);
-  if(type==='true_false'||type==='truefalse'||type==='boolean') {
-    const map=(x:string)=>x==='a'||x==='true'?'a':x==='b'||x==='false'?'b':x;
-    return map(submitted)===map(correct);
-  }
-  return submitted===correct;
-}
 async function completeAttempt(attempt:any,answers:Record<string,unknown>,autoSubmit=false) {
   const questions=await getQuestions(attempt.test_id);
   if(!Array.isArray(questions)||questions.length===0) throw new Error('This test has no questions.');
-  const correct=questions.reduce((count:number,q:any)=>count+(isCorrect(q,answers[q.id])?1:0),0);
-  const score=Math.round((correct/questions.length)*10000)/100;
+  const score = calculateScore(questions, answers);
   const now=new Date().toISOString();
   const created=await supabaseDb('test_submissions',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({
     test_id:attempt.test_id,student_id:attempt.student_id,answers,score

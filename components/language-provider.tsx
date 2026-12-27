@@ -6,6 +6,7 @@ import { translations, Language, TranslationKey } from '@/lib/translations'
 export const SUPPORTED_LANGUAGES = [
   { code: 'en', name: 'English', nativeName: 'English' },
   { code: 'id', name: 'Indonesian', nativeName: 'Bahasa Indonesia' },
+  { code: 'ms', name: 'Malay', nativeName: 'Bahasa Melayu' },
   { code: 'zh-CN', name: 'Chinese', nativeName: '简体中文' },
   { code: 'es', name: 'Spanish', nativeName: 'Español' },
   { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी' },
