@@ -54,3 +54,26 @@ test('calibration counts answers per bet level', () => {
   const c = calibration([{ wager: 3, correct: true }, { wager: 3, correct: false }, { wager: 1, correct: true }]);
   assert.deepEqual(c.find((x) => x.wager === 3), { wager: 3, answered: 2, correct: 1 });
 });
+
+test('ridge rewards speed, with a different tradeoff after the speed window closes', () => {
+  const score = (elapsedMs, correct=true, streak=0) =>
+    scoreAnswer('climb', {route:'ridge', correct, elapsedMs, limitMs, streak});
+  assert.equal(score(8000).points, 4);
+  assert.equal(score(8001).points, 1);
+  assert.equal(score(8000,true,2).points, 5);
+  assert.deepEqual(score(12000,false,5), {points:-2, streak:0});
+  assert.equal(clampScore(1,score(0,false).points), 0);
+  assert.equal(scoreAnswer('climb',{route:'other',correct:true,elapsedMs:8000,limitMs}).points,3);
+});
+
+test('a confidence shield costs no points, resets on a wrong pick and never multiplies rewards', () => {
+  const pick = (correct,streak,wager=3) => scoreAnswer('confidence',{correct,streak,wager,elapsedMs:0,limitMs});
+  assert.equal(pick(false,1).points,-100);
+  const second=pick(true,1,1);
+  assert.equal(second.streak,2);
+  assert.deepEqual(pick(true,second.streak),{points:300,streak:3});
+  const blocked=pick(false,second.streak);
+  assert.deepEqual(blocked,{points:0,streak:0});
+  assert.equal(pick(false,blocked.streak,2).points,-50);
+  assert.equal(pick(false,9,1).streak,0);
+});

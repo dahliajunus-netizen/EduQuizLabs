@@ -172,26 +172,6 @@ export function ModeStandings({
   );
 }
 
-/** Confidence Bet: the player's bet before answering. */
-export function WagerPicker({ value, onChange, disabled }: { value: number; onChange: (n: 1 | 2 | 3) => void; disabled?: boolean }) {
-  const labels: Record<1 | 2 | 3, string> = { 1: 'Not sure', 2: 'Fairly sure', 3: 'Certain' };
-  return (
-    <div className="rounded-2xl border bg-card p-3">
-      <p className="mb-2 flex items-center gap-2 text-sm font-bold"><Gauge className="size-4 text-primary" />How sure are you? Pick your bet first.</p>
-      <div className="grid grid-cols-3 gap-2">
-        {([1, 2, 3] as const).map((n) => (
-          <button key={n} type="button" disabled={disabled} onClick={() => onChange(n)} aria-pressed={value === n}
-            className={`rounded-xl border px-2 py-2.5 text-center transition-[background-color,border-color,transform] active:scale-95 ${value === n ? 'edu-pop border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'}`}>
-            <span className="block text-lg font-black">{n}×</span>
-            <span className="block text-[11px] font-semibold opacity-80">{labels[n]}</span>
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">Right: +{100 * value} · Wrong: {value === 1 ? 'no loss' : `−${50 * (value - 1)}`}</p>
-    </div>
-  );
-}
-
 type ReviewRow = {
   id: string; question_order: number; question: string;
   option_a: string; option_b: string; option_c: string; option_d: string;

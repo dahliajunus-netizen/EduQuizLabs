@@ -1,5 +1,6 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { useEffect, useRef, useState } from 'react'
 
@@ -7,6 +8,13 @@ const FADE_DURATION_MS = 700
 const SESSION_KEY = 'eduquizlabs_intro_seen_v2'
 
 export function IntroScreen() {
+  const path = usePathname()
+  // Joining or reloading a timed round must never be blocked by the intro.
+  if (path === '/join' || path.startsWith('/dashboard/student/live-quiz/') || path === '/dashboard/teacher/live-quiz') return null
+  return <IntroVideo />
+}
+
+function IntroVideo() {
   const { resolvedTheme } = useTheme()
   const videoRef = useRef<HTMLVideoElement>(null)
   const startedRef = useRef(false)
